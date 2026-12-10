@@ -79,13 +79,116 @@ async function pastikanMasuk() {
       await db.auth.signOut();
       location.replace(AKAR + "index.html");
     };
+  catatWaktu(data.session.user.id);
   return data.session;
+}
+
+/* ---------------- waktu belajar + kalender ---------------- */
+// Sumber utama: tabel Supabase waktu_belajar (db/waktu-belajar.sql).
+// localStorage: salinan untuk tampil cepat + antrean detik yang belum terkirim (offline aman).
+const TIK = 15; // detik
+const KIRIM_TIAP = 4; // tik, jadi kirim ke Supabase tiap 60 detik
+const kunciWaktu = (uid) => `waktu-belajar:${uid}`;
+const kunciAntre = (uid) => `waktu-antre:${uid}`;
+const tglLokal = (d) => d.toLocaleDateString("sv"); // YYYY-MM-DD, zona waktu perangkat
+const bacaJson = (kunci) => {
+  try { return JSON.parse(localStorage.getItem(kunci)) || {}; } catch { return {}; }
+};
+const bacaWaktu = (uid) => bacaJson(kunciWaktu(uid));
+const tambahKe = (kunci, tambahan) => {
+  const w = bacaJson(kunci);
+  for (const [t, d] of Object.entries(tambahan)) w[t] = (w[t] || 0) + d;
+  localStorage.setItem(kunci, JSON.stringify(w));
+};
+
+function catatWaktu(uid) {
+  // data yang tercatat sebelum ada sinkron ikut dikirim sekali
+  if (localStorage.getItem(kunciAntre(uid)) === null)
+    localStorage.setItem(kunciAntre(uid), localStorage.getItem(kunciWaktu(uid)) || "{}");
+  kirimWaktu(uid);
+  let tik = 0;
+  setInterval(() => {
+    // hanya dihitung saat tab terlihat dan jendela aktif
+    if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+    const tambahan = { [tglLokal(new Date())]: TIK };
+    tambahKe(kunciWaktu(uid), tambahan);
+    tambahKe(kunciAntre(uid), tambahan);
+    if (++tik % KIRIM_TIAP === 0) kirimWaktu(uid);
+    if (el("kalender")) tampilKalender(uid);
+  }, TIK * 1000);
+}
+
+let kiriman = null;
+function kirimWaktu(uid) {
+  return (kiriman ||= (async () => {
+    const antre = bacaJson(kunciAntre(uid));
+    localStorage.setItem(kunciAntre(uid), "{}"); // ambil dulu, supaya tik baru tidak ikut terhapus
+    const gagal = {};
+    for (const [tgl, detik] of Object.entries(antre)) {
+      let error;
+      try { ({ error } = await db.rpc("tambah_waktu", { p_tgl: tgl, p_detik: detik })); } catch (e) { error = e; }
+      if (error) gagal[tgl] = detik; // dicoba lagi di kiriman berikutnya
+    }
+    tambahKe(kunciAntre(uid), gagal);
+  })().finally(() => (kiriman = null)));
+}
+
+// server = kebenaran; detik yang masih di antrean ditambahkan di atasnya
+async function muatWaktu(uid) {
+  const { data, error } = await db.from("waktu_belajar").select("tgl,detik").eq("user_id", uid);
+  if (error) return;
+  const w = bacaWaktu(uid), antre = bacaJson(kunciAntre(uid));
+  for (const r of data) w[r.tgl] = r.detik + (antre[r.tgl] || 0);
+  localStorage.setItem(kunciWaktu(uid), JSON.stringify(w));
+  tampilKalender(uid);
+}
+
+const formatMenit = (detik) => {
+  const m = Math.floor(detik / 60);
+  return `${m}min (${+(m / 60).toFixed(1)}H)`;
+};
+
+let bulanKal = null;
+function tampilKalender(uid) {
+  const kotak = el("kalender");
+  if (!kotak) return;
+  const hariIni = new Date();
+  if (!bulanKal) bulanKal = new Date(hariIni.getFullYear(), hariIni.getMonth(), 1);
+  const th = bulanKal.getFullYear(), bl = bulanKal.getMonth();
+  const w = bacaWaktu(uid);
+  const kosong = (new Date(th, bl, 1).getDay() + 6) % 7; // mulai Senin
+  const jumlah = new Date(th, bl + 1, 0).getDate();
+  const tHariIni = tglLokal(hariIni);
+  let total = 0, sel = "";
+  for (let i = 0; i < kosong; i++) sel += `<span class="kal-sel kosong"></span>`;
+  for (let d = 1; d <= jumlah; d++) {
+    const t = tglLokal(new Date(th, bl, d));
+    const detik = w[t] || 0;
+    total += detik;
+    const kelas = (t === tHariIni ? " hari-ini" : "") + (detik >= 60 ? " ada" : "");
+    const isi = detik >= 60 || t === tHariIni ? formatMenit(detik) : "";
+    sel += `<span class="kal-sel${kelas}"${t === tHariIni ? ' aria-current="date"' : ""}><b>${d}</b><small>${isi}</small></span>`;
+  }
+  const namaBulan = bulanKal.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  kotak.innerHTML = `
+    <div class="kal-kepala">
+      <button class="kal-nav" data-geser="-1" aria-label="Bulan sebelumnya">‹</button>
+      <span class="kal-bulan">${namaBulan}<small>total ${formatMenit(total)}</small></span>
+      <button class="kal-nav" data-geser="1" aria-label="Bulan berikutnya">›</button>
+    </div>
+    <div class="kal-grid">${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((h) => `<span class="kal-hari">${h}</span>`).join("")}${sel}</div>`;
+  kotak.querySelectorAll("[data-geser]").forEach((b) => (b.onclick = () => {
+    bulanKal = new Date(th, bl + Number(b.dataset.geser), 1);
+    tampilKalender(uid);
+  }));
 }
 
 /* ---------------- beranda ---------------- */
 async function halamanBeranda() {
   const sesi = await pastikanMasuk();
   if (!sesi) return;
+  tampilKalender(sesi.user.id);
+  kirimWaktu(sesi.user.id).then(() => muatWaktu(sesi.user.id));
 
   // kotak pengingat selalu ada, walau HTML lama
   let kotak = el("pengingat");
