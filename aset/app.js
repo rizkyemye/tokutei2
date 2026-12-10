@@ -629,17 +629,6 @@ async function halamanHari() {
     return false;
   };
 
-  // materi
-  {
-    const tombol = el("tombol-materi"), chip = el("chip-materi"), kartu = el("sesi-materi");
-    if (setBaris("materi", tombol, chip, kartu, null)) return;
-    chip.className = "chip aktif";
-    chip.textContent = "wajib";
-    tombol.textContent = "Mulai";
-    tombol.className = "aksi utama";
-    tombol.href = `latihan.html?n=${n}&sesi=materi`;
-  }
-
   // akordeon: pakai <details> native, tidak perlu JS
   let terbuka = materiSelesai;
   let selesaiPagi = 0;
@@ -1126,15 +1115,22 @@ async function halamanTryout() {
     el("layar-mulai").hidden = true;
     el("layar-ujian").hidden = false;
     tampilSoal();
-    waktuId = setInterval(() => {
-      sisaDetik--;
+    // hitung dari jam dinding, bukan sisaDetik--: setInterval melambat saat tab di background
+    const totalDetik = TRY_MENIT * 60;
+    const akhirMs = Date.now() + sisaDetik * 1000;
+    const detak = () => {
+      sisaDetik = Math.max(0, Math.ceil((akhirMs - Date.now()) / 1000));
       const m = String(Math.floor(sisaDetik / 60)).padStart(2, "0");
       const d = String(sisaDetik % 60).padStart(2, "0");
       const t = el("t-timer");
       t.textContent = `${m}:${d}`;
-      t.classList.toggle("me pet", sisaDetik <= 300);
+      t.classList.toggle("pet", sisaDetik <= 300);
+      t.classList.toggle("kritis", sisaDetik <= 60);
+      el("t-sisa").style.width = `${(sisaDetik / totalDetik) * 100}%`;
       if (sisaDetik <= 0) selesai(true);
-    }, 1000);
+    };
+    detak();
+    waktuId = setInterval(detak, 1000);
   };
 
   el("mulai").onclick = mulaiUjian;
