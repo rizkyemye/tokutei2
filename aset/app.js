@@ -364,12 +364,64 @@ function tampilKalender(uid) {
   }));
 }
 
+/* ---------------- soal buatan sendiri (tabel soal_saya, db/soal-saya.sql) ---------------- */
+async function soalSaya() {
+  const daftar = el("ss-daftar"), form = el("ss-form");
+  // pesan di dekat form: kabar() ada di atas halaman, tidak kelihatan dari sini
+  const pesan = (t, ok = false) => { el("ss-pesan").textContent = t; el("ss-pesan").className = "kecil ss-pesan" + (ok ? " ok" : " salah"); };
+  const muat = async () => {
+    const { data, error } = await db.from("soal_saya").select("id,pertanyaan,pilihan,jawaban").order("dibuat", { ascending: false });
+    if (error) { daftar.innerHTML = `<p class="kecil">Gagal memuat soal: ${esc2(error.message)}</p>`; return; }
+    const kerjain = el("ss-kerjain");
+    kerjain.hidden = !data.length;
+    kerjain.textContent = `Kerjakan soal saya (${data.length})`;
+    daftar.innerHTML = data.length
+      ? data.map((s) => `<div class="ss-item">
+          <div class="ss-isi"><p class="ss-tanya">${esc2(s.pertanyaan)}</p>
+          <p class="kecil">Jawaban: <b>${String.fromCharCode(65 + s.jawaban)}. ${esc2(s.pilihan[s.jawaban])}</b></p></div>
+          <button type="button" class="aksi ghost" data-hapus="${s.id}" aria-label="Hapus soal">Hapus</button></div>`).join("")
+      : `<p class="kecil ss-kosong">Belum ada soal. Tekan "+ Tambah soal".</p>`;
+  };
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const isi = [0, 1, 2, 3].map((j) => el(`ss-p${j}`).value.trim());
+    const pilih = Number(form.querySelector('input[name="ss-benar"]:checked')?.value);
+    if (!isi[pilih]) return pesan("Pilihan yang ditandai benar masih kosong.");
+    // pilihan kosong (C/D) dibuang, indeks jawaban digeser ikut
+    const pilihan = isi.filter(Boolean);
+    const jawaban = isi.slice(0, pilih).filter(Boolean).length;
+    const tombol = form.querySelector('[type="submit"]');
+    tombol.disabled = true;
+    const { error } = await db.from("soal_saya").insert({
+      pertanyaan: el("ss-tanya").value.trim(), pilihan, jawaban,
+      penjelasan: el("ss-jelas").value.trim() || null,
+    });
+    tombol.disabled = false;
+    if (error) return pesan("Gagal menyimpan: " + error.message);
+    form.reset();
+    pesan("Soal tersimpan.", true);
+    muat();
+  };
+
+  daftar.onclick = async (e) => {
+    const id = e.target.closest("[data-hapus]")?.dataset.hapus;
+    if (!id || !confirm("Hapus soal ini?")) return;
+    const { error } = await db.from("soal_saya").delete().eq("id", id);
+    if (error) return pesan("Gagal menghapus: " + error.message);
+    muat();
+  };
+
+  muat();
+}
+
 /* ---------------- beranda ---------------- */
 async function halamanBeranda() {
   const sesi = await pastikanMasuk();
   if (!sesi) return;
   tampilKalender(sesi.user.id);
   kirimWaktu(sesi.user.id).then(() => muatWaktu(sesi.user.id));
+  if (el("ss-form")) soalSaya();
 
   // kotak pengingat selalu ada, walau HTML lama
   let kotak = el("pengingat");
@@ -533,8 +585,18 @@ async function halamanKuis() {
   el("judul-kuis").textContent = sumber === "picto" ? "Kuis ピクトグラム"
     : bab ? "Kuis bab" : "Kuis materi";
 
-  let { data: semuaSoal, error } = await q;
+  // ?saya=1 : soal buatan sendiri (tabel soal_saya, hanya milik user ini lewat RLS)
+  const saya = params.has("saya");
+  if (saya) {
+    el("label-kuis").textContent = "Soal buatan sendiri";
+    el("judul-kuis").textContent = "Kuis soal saya";
+  }
+  let { data: semuaSoal, error } = await (saya ? db.from("soal_saya").select("*").order("dibuat") : q);
   if (error) return kabar("Gagal memuat soal: " + error.message);
+  if (saya) {
+    if (!semuaSoal.length) return kabar("Belum ada soal buatan sendiri. Tambah dulu di beranda.");
+    semuaSoal = semuaSoal.map((s) => ({ ...s, kategori: "Soal saya" }));
+  }
 
   // kalau bab itu belum punya soal: coba kategori, lalu semua soal
   if (bab && !semuaSoal.length) {
@@ -574,7 +636,8 @@ async function halamanKuis() {
         `<button class="pilihan opsi-gambar" data-j="${j}" aria-label="pilihan ${j + 1}"><img src="${g2}" alt=""></button>`).join("");
     } else {
       opsi.className = "opsi-satu";
-      opsi.innerHTML = s.pilihan.map((p, j) => `<button class="pilihan" data-j="${j}">${p}</button>`).join("");
+      // teks soal buatan user di-escape; soal bank berasal dari SQL kita sendiri
+      opsi.innerHTML = s.pilihan.map((p, j) => `<button class="pilihan" data-j="${j}">${saya ? esc2(p) : p}</button>`).join("");
     }
     opsi.querySelectorAll(".pilihan").forEach((b) => (b.onclick = () => jawab(s, Number(b.dataset.j), b)));
 
@@ -597,7 +660,7 @@ async function halamanKuis() {
     semua.forEach((b) => (b.disabled = true));
 
     if (tepat) benar++;
-    else if (sesi) await db.from("salah").insert({ user_id: sesi.user.id, soal_id: s.id });
+    else if (sesi && !saya) await db.from("salah").insert({ user_id: sesi.user.id, soal_id: s.id }); // soal_id merujuk tabel soal, bukan soal_saya
 
     const jelEl = el("k-jelasin");
     const nada = tepat
@@ -630,7 +693,7 @@ async function halamanKuis() {
     el("ringkas").textContent = `rata-rata ${(totalMs / Math.max(rincian.length, 1) / 1000).toFixed(1).replace(".", ",")} s/soal`;
     el("rincian").innerHTML = rincian.map((r) => `<div class="baris-rincian${r.benar ? "" : " lewat"}">
       <span class="no">${r.no}</span>
-      <span class="kata">${r.tanya}</span>
+      <span class="kata">${saya ? esc2(r.tanya) : r.tanya}</span>
       <span class="waktu">${(r.ms / 1000).toFixed(1).replace(".", ",")} s</span>
       <span class="tanda">${r.benar ? "✓" : "✗"}</span></div>`).join("");
     await db.from("nilai").insert({ user_id: sesi.user.id, skor: benar, total: data.length });

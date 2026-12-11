@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>特定技能2号 — Beranda</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261211b">
+<link rel="stylesheet" href="aset/desain.css?v=20261211c">
 </head>
 <body data-page="beranda">
 <header class="atas">
@@ -58,9 +58,39 @@
   <div id="pengingat"></div>
   <button class="tombol garis penuh" id="lihat-materi" style="margin-top:12px">Materi bacaan</button>
   <div id="daftar" class="daftar-materi" style="margin-top:12px"></div>
+
+  <p class="judul-bagian">Soal buatan sendiri</p>
+  <div class="peti soal-saya">
+    <p class="kecil">Tulis soal dan jawabannya sendiri, lalu kerjakan seperti kuis. Hanya kamu yang bisa lihat.</p>
+    <a class="tombol penuh" id="ss-kerjain" href="kuis.html?saya=1" hidden>Kerjakan soal saya</a>
+    <details class="ss-form-bungkus">
+      <summary class="tombol garis penuh">+ Tambah soal</summary>
+      <form id="ss-form">
+        <div class="baris">
+          <label for="ss-tanya">Soal</label>
+          <textarea id="ss-tanya" rows="3" maxlength="1000" required placeholder="mis. 予約を受けるときに必ず行うことは？"></textarea>
+        </div>
+        <fieldset class="ss-opsi">
+          <legend>Pilihan jawaban · pilih bulatan di jawaban yang benar</legend>
+          <label class="ss-baris-opsi"><input type="radio" name="ss-benar" value="0" required aria-label="A benar"><span>A</span><input type="text" id="ss-p0" maxlength="300" required placeholder="Pilihan A"></label>
+          <label class="ss-baris-opsi"><input type="radio" name="ss-benar" value="1" aria-label="B benar"><span>B</span><input type="text" id="ss-p1" maxlength="300" required placeholder="Pilihan B"></label>
+          <label class="ss-baris-opsi"><input type="radio" name="ss-benar" value="2" aria-label="C benar"><span>C</span><input type="text" id="ss-p2" maxlength="300" placeholder="Pilihan C (boleh kosong)"></label>
+          <label class="ss-baris-opsi"><input type="radio" name="ss-benar" value="3" aria-label="D benar"><span>D</span><input type="text" id="ss-p3" maxlength="300" placeholder="Pilihan D (boleh kosong)"></label>
+        </fieldset>
+        <div class="baris">
+          <label for="ss-jelas">Penjelasan (opsional)</label>
+          <textarea id="ss-jelas" rows="2" maxlength="2000"></textarea>
+        </div>
+        <button class="tombol penuh" type="submit">Simpan soal</button>
+        <p class="kecil ss-pesan" id="ss-pesan" role="status"></p>
+      </form>
+    </details>
+    <div id="ss-daftar" class="ss-daftar"></div>
+  </div>
+
   <p class="kecil" id="versi" style="margin-top:20px;color:var(--muted)">build 28-10 · AH</p>
 </div>
-<script src="aset/konfig.js?v=20261211b"></script>
-<script type="module" src="aset/app.js?v=20261211b"></script>
+<script src="aset/konfig.js?v=20261211c"></script>
+<script type="module" src="aset/app.js?v=20261211c"></script>
 </body>
 </html>

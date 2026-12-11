@@ -559,3 +559,31 @@ h1 + .kecil { margin-bottom: 18px; }
 .sw-aksi .tombol svg { width: 18px; height: 18px; }
 .tombol.bahaya { background: var(--bad); border-color: var(--bad); box-shadow: 0 6px 16px rgba(220, 38, 38, .25); }
 .tombol.bahaya:hover { background: #B91C1C; border-color: #B91C1C; }
+
+/* soal buatan sendiri (beranda) */
+textarea {
+  width: 100%; padding: 12px 16px; margin: 6px 0 16px; resize: vertical;
+  font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); background: var(--surface-2);
+  border: 2px solid var(--rule); border-radius: var(--r-sm);
+}
+textarea:focus-visible { outline: none; background: #fff; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(79, 70, 229, .15); }
+.soal-saya > .kecil:first-child { margin-bottom: 14px; }
+.soal-saya #ss-kerjain { margin-bottom: 10px; }
+.ss-form-bungkus > summary { list-style: none; }
+.ss-form-bungkus > summary::-webkit-details-marker { display: none; }
+.ss-form-bungkus[open] > summary { margin-bottom: 16px; }
+.ss-opsi { border: 0; padding: 0; margin: 0 0 12px; }
+.ss-opsi legend { font-size: 14px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; padding: 0; }
+.ss-baris-opsi { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.ss-baris-opsi input[type="radio"] { width: 22px; height: 22px; flex: none; accent-color: var(--ok-solid); cursor: pointer; }
+.ss-baris-opsi span { width: 18px; flex: none; font-weight: 700; color: var(--muted); }
+.ss-baris-opsi input[type="text"] { margin: 0; min-height: 48px; }
+.ss-baris-opsi:has(input[type="radio"]:checked) input[type="text"] { border-color: var(--ok-solid); background: var(--ok-soft); }
+.ss-pesan { margin-top: 8px; }
+.ss-pesan.ok { color: var(--ok); }
+.ss-pesan.salah { color: var(--bad); }
+.ss-daftar { margin-top: 14px; }
+.ss-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.ss-isi { flex: 1; min-width: 0; }
+.ss-tanya { font-family: var(--jp); font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+.ss-kosong { padding-top: 4px; }
