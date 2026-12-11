@@ -516,3 +516,20 @@ h1 + .kecil { margin-bottom: 18px; }
 .tryout-timer.kritis { animation: denyut 1s ease-in-out infinite; }
 @keyframes denyut { 50% { transform: scale(1.06); } }
 @media (max-width: 420px) { .tryout-bar { margin: 0 -16px 12px; padding: 10px 16px 12px; } }
+
+/* gelembung timer waktu belajar: ngambang, bisa diseret, nempel ke pinggir */
+.gelembung {
+  position: fixed; z-index: 40; left: 8px; top: 60vh;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-width: 52px; height: 52px; padding: 0 14px; white-space: nowrap;
+  border: 0; border-radius: var(--pill); cursor: grab; touch-action: none; user-select: none;
+  font: inherit; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums;
+  color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2));
+  box-shadow: 0 6px 18px rgba(79, 70, 229, .35);
+  transition: left .25s var(--ease), top .25s var(--ease), transform .15s var(--ease), opacity .2s var(--ease);
+}
+.gelembung svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.gelembung .g-ket { display: none; font-size: 12px; font-weight: 600; opacity: .85; }
+.gelembung.lebar .g-ket { display: inline; }
+.gelembung.diseret { transition: none; cursor: grabbing; transform: scale(1.08); }
+.gelembung:focus-visible { outline: 3px solid rgba(79, 70, 229, .45); outline-offset: 3px; }

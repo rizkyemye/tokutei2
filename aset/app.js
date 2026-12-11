@@ -106,16 +106,85 @@ function catatWaktu(uid) {
   if (localStorage.getItem(kunciAntre(uid)) === null)
     localStorage.setItem(kunciAntre(uid), localStorage.getItem(kunciWaktu(uid)) || "{}");
   kirimWaktu(uid);
-  let tik = 0;
+  let tik = 0, detik = 0;
+  const gelembung = buatGelembung();
+  const segarkan = () => {
+    // detik % TIK = detik aktif yang belum masuk catatan
+    gelembung.tampil((bacaWaktu(uid)[tglLokal(new Date())] || 0) + (detik % TIK));
+  };
+  segarkan();
   setInterval(() => {
     // hanya dihitung saat tab terlihat dan jendela aktif
     if (document.visibilityState !== "visible" || !document.hasFocus()) return;
-    const tambahan = { [tglLokal(new Date())]: TIK };
-    tambahKe(kunciWaktu(uid), tambahan);
-    tambahKe(kunciAntre(uid), tambahan);
-    if (++tik % KIRIM_TIAP === 0) kirimWaktu(uid);
-    if (el("kalender")) tampilKalender(uid);
-  }, TIK * 1000);
+    if (++detik % TIK === 0) {
+      const tambahan = { [tglLokal(new Date())]: TIK };
+      tambahKe(kunciWaktu(uid), tambahan);
+      tambahKe(kunciAntre(uid), tambahan);
+      if (++tik % KIRIM_TIAP === 0) kirimWaktu(uid);
+      if (el("kalender")) tampilKalender(uid);
+    }
+    segarkan();
+  }, 1000);
+}
+
+// gelembung timer: bisa diseret, nempel ke pinggir kiri/kanan, tap = lebarkan
+function buatGelembung() {
+  const KUNCI = "gelembung-posisi";
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "gelembung";
+  b.setAttribute("aria-label", "Waktu belajar hari ini, ketuk untuk detail");
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span class="g-waktu">0:00</span><span class="g-ket">hari ini</span>`;
+  document.body.appendChild(b);
+
+  let pos = { kiri: true, y: 0.6 };
+  try { pos = { ...pos, ...JSON.parse(localStorage.getItem(KUNCI)) }; } catch {}
+  const pasang = () => {
+    const maxY = innerHeight - b.offsetHeight - 12;
+    b.style.top = `${Math.min(Math.max(72, pos.y * innerHeight), maxY)}px`;
+    b.style.left = pos.kiri ? "8px" : `${innerWidth - b.offsetWidth - 8}px`;
+  };
+  pasang();
+  addEventListener("resize", pasang);
+
+  let seret = null, geser = false;
+  b.addEventListener("pointerdown", (e) => {
+    seret = { dx: e.clientX - b.offsetLeft, dy: e.clientY - b.offsetTop, x0: e.clientX, y0: e.clientY };
+    geser = false;
+    b.setPointerCapture(e.pointerId);
+  });
+  b.addEventListener("pointermove", (e) => {
+    if (!seret) return;
+    if (!geser && Math.hypot(e.clientX - seret.x0, e.clientY - seret.y0) < 6) return;
+    geser = true;
+    b.classList.add("diseret");
+    b.style.left = `${e.clientX - seret.dx}px`;
+    b.style.top = `${e.clientY - seret.dy}px`;
+  });
+  const lepas = () => {
+    if (!seret) return;
+    seret = null;
+    b.classList.remove("diseret");
+    if (!geser) return;
+    pos = { kiri: b.offsetLeft + b.offsetWidth / 2 < innerWidth / 2, y: b.offsetTop / innerHeight };
+    localStorage.setItem(KUNCI, JSON.stringify(pos));
+    pasang();
+  };
+  b.addEventListener("pointerup", lepas);
+  b.addEventListener("pointercancel", lepas);
+  b.addEventListener("click", () => {
+    if (geser) { geser = false; return; } // akhir seretan, bukan ketukan
+    b.classList.toggle("lebar");
+    pasang(); // lebar berubah, posisi kanan perlu dihitung ulang
+  });
+
+  return {
+    tampil(total) {
+      const j = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), d = total % 60;
+      const dd = String(d).padStart(2, "0");
+      b.querySelector(".g-waktu").textContent = j ? `${j}:${String(m).padStart(2, "0")}:${dd}` : `${m}:${dd}`;
+    },
+  };
 }
 
 let kiriman = null;
