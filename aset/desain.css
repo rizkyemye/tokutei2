@@ -529,7 +529,33 @@ h1 + .kecil { margin-bottom: 18px; }
   transition: left .25s var(--ease), top .25s var(--ease), transform .15s var(--ease), opacity .2s var(--ease);
 }
 .gelembung svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-.gelembung .g-ket { display: none; font-size: 12px; font-weight: 600; opacity: .85; }
-.gelembung.lebar .g-ket { display: inline; }
 .gelembung.diseret { transition: none; cursor: grabbing; transform: scale(1.08); }
 .gelembung:focus-visible { outline: 3px solid rgba(79, 70, 229, .45); outline-offset: 3px; }
+.gelembung.sw-jalan { background: linear-gradient(135deg, #15803D, var(--ok-solid)); box-shadow: 0 6px 18px rgba(22, 163, 74, .35); }
+.gelembung.sw-jeda { background: #B45309; box-shadow: 0 6px 18px rgba(180, 83, 9, .3); }
+
+/* stopwatch (dialog dari gelembung) */
+.stopwatch {
+  width: min(420px, calc(100vw - 24px)); max-height: min(640px, calc(100vh - 24px));
+  padding: 18px 18px 20px; border: 0; border-radius: 24px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px rgba(17, 24, 39, .25);
+}
+.stopwatch[open] { display: flex; flex-direction: column; }
+.stopwatch::backdrop { background: rgba(17, 24, 39, .45); backdrop-filter: blur(2px); }
+.sw-kepala { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.sw-tutup { width: 44px; height: 44px; margin: -8px -8px -8px 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 26px; line-height: 1; cursor: pointer; }
+.sw-tutup:hover { background: var(--surface-2); color: var(--ink); }
+.sw-waktu { margin: 8px 0 0; text-align: center; font-size: 46px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.sw-ket { margin: 0 0 12px; text-align: center; font-size: 13px; color: var(--muted); }
+.sw-tabel-bungkus { flex: 1; min-height: 120px; overflow-y: auto; border-top: 1px solid var(--rule); }
+.sw-tabel { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.sw-tabel th { position: sticky; top: 0; background: var(--surface); padding: 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; }
+.sw-tabel td { padding: 10px 4px; text-align: center; border-top: 1px solid var(--rule); }
+.sw-tabel td:first-child { color: var(--muted); }
+.sw-tabel tr.sekarang td { color: var(--brand); font-weight: 700; }
+.sw-kosong { color: var(--muted); padding: 24px 4px !important; }
+.sw-aksi { display: flex; gap: 10px; margin-top: 16px; }
+.sw-aksi .tombol { flex: 1; }
+.sw-aksi .tombol svg { width: 18px; height: 18px; }
+.tombol.bahaya { background: var(--bad); border-color: var(--bad); box-shadow: 0 6px 16px rgba(220, 38, 38, .25); }
+.tombol.bahaya:hover { background: #B91C1C; border-color: #B91C1C; }

@@ -133,9 +133,10 @@ function buatGelembung() {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "gelembung";
-  b.setAttribute("aria-label", "Waktu belajar hari ini, ketuk untuk detail");
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span class="g-waktu">0:00</span><span class="g-ket">hari ini</span>`;
+  b.setAttribute("aria-label", "Waktu belajar hari ini, ketuk untuk buka stopwatch");
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span class="g-waktu">0:00</span>`;
   document.body.appendChild(b);
+  const sw = buatStopwatch(b);
 
   let pos = { kiri: true, y: 0.6 };
   try { pos = { ...pos, ...JSON.parse(localStorage.getItem(KUNCI)) }; } catch {}
@@ -174,15 +175,126 @@ function buatGelembung() {
   b.addEventListener("pointercancel", lepas);
   b.addEventListener("click", () => {
     if (geser) { geser = false; return; } // akhir seretan, bukan ketukan
-    b.classList.toggle("lebar");
-    pasang(); // lebar berubah, posisi kanan perlu dihitung ulang
+    sw.buka();
   });
 
   return {
     tampil(total) {
-      const j = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), d = total % 60;
-      const dd = String(d).padStart(2, "0");
-      b.querySelector(".g-waktu").textContent = j ? `${j}:${String(m).padStart(2, "0")}:${dd}` : `${m}:${dd}`;
+      // stopwatch aktif (jalan/jeda) menggantikan waktu belajar harian di gelembung
+      const aktif = sw.aktif();
+      b.classList.toggle("sw-jalan", aktif === "jalan");
+      b.classList.toggle("sw-jeda", aktif === "jeda");
+      b.querySelector(".g-waktu").textContent = aktif ? formatJam(Math.floor(sw.lewat() / 1000)) : formatJam(total);
+      pasang(); // lebar teks bisa berubah, posisi kanan perlu dihitung ulang
+    },
+  };
+}
+
+const formatJam = (total) => {
+  const j = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), d = total % 60;
+  const dd = String(d).padStart(2, "0");
+  return j ? `${j}:${String(m).padStart(2, "0")}:${dd}` : `${m}:${dd}`;
+};
+
+// 00:01.50 / 1:02:03.45
+const formatStopwatch = (ms) => {
+  const cs = Math.floor(ms / 10) % 100, d = Math.floor(ms / 1000);
+  const j = Math.floor(d / 3600), m = Math.floor((d % 3600) / 60), s = d % 60;
+  const p = (n) => String(n).padStart(2, "0");
+  return `${j ? j + ":" : ""}${p(m)}:${p(s)}.${p(cs)}`;
+};
+
+/* ---------------- stopwatch (dibuka dari gelembung) ---------------- */
+// State di localStorage supaya tetap jalan saat pindah halaman (situs multi-halaman).
+// Putaran otomatis tiap 30 menit dihitung dari waktu berjalan, jadi tidak perlu disimpan.
+const PUTARAN_MS = 30 * 60 * 1000;
+const KUNCI_SW = "stopwatch";
+const IKON = {
+  mulai: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
+  jeda: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+};
+const tombolSw = (aksi, label, kelas = "") =>
+  `<button type="button" class="tombol${kelas}" data-sw="${aksi}"><svg viewBox="0 0 24 24" aria-hidden="true">${IKON[aksi === "lanjut" || aksi === "baru" ? "mulai" : aksi]}</svg>${label}</button>`;
+
+function buatStopwatch(gelembung) {
+  const baca = () => {
+    try { return { jalan: false, mulaiMs: 0, akumulasi: 0, berhenti: false, ...JSON.parse(localStorage.getItem(KUNCI_SW)) }; }
+    catch { return { jalan: false, mulaiMs: 0, akumulasi: 0, berhenti: false }; }
+  };
+  const simpan = (s) => localStorage.setItem(KUNCI_SW, JSON.stringify(s));
+  const lewat = (s = baca()) => s.akumulasi + (s.jalan ? Date.now() - s.mulaiMs : 0);
+  const aktif = (s = baca()) => (s.jalan ? "jalan" : s.akumulasi > 0 && !s.berhenti ? "jeda" : "");
+
+  const d = document.createElement("dialog");
+  d.className = "stopwatch";
+  d.setAttribute("aria-label", "Stopwatch belajar");
+  d.innerHTML = `
+    <div class="sw-kepala"><b>Stopwatch</b><button type="button" class="sw-tutup" aria-label="Tutup">×</button></div>
+    <p class="sw-waktu" role="timer">00:00.00</p>
+    <p class="sw-ket">Putaran otomatis tiap 30 menit</p>
+    <div class="sw-tabel-bungkus"><table class="sw-tabel">
+      <thead><tr><th>Putaran</th><th>Waktu lap</th><th>Waktu keseluruhan</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="sw-aksi"></div>`;
+  document.body.appendChild(d);
+
+  let gambarId = null, statusTerakhir = null;
+  const gambar = () => {
+    const s = baca(), e = lewat(s), st = aktif(s) || (s.berhenti ? "berhenti" : "diam");
+    d.querySelector(".sw-waktu").textContent = formatStopwatch(e);
+    // baris: putaran selesai (tiap 30 menit) + putaran yang sedang berjalan / sisa saat stop
+    const penuh = Math.floor(e / PUTARAN_MS), sisa = e - penuh * PUTARAN_MS;
+    const baris = [];
+    for (let i = 1; i <= penuh; i++) baris.push([i, PUTARAN_MS, i * PUTARAN_MS, ""]);
+    if (sisa > 0 && st !== "diam") baris.push([penuh + 1, sisa, e, s.berhenti ? "" : " sekarang"]);
+    d.querySelector("tbody").innerHTML = baris.reverse().map(([n, lap, tot, k]) =>
+      `<tr class="${k.trim()}"><td>${String(n).padStart(2, "0")}</td><td>${formatStopwatch(lap)}</td><td>${formatStopwatch(tot)}</td></tr>`).join("")
+      || `<tr><td colspan="3" class="sw-kosong">Belum ada putaran</td></tr>`;
+    if (st !== statusTerakhir) { // tombol hanya diganti saat status berubah, supaya fokus tidak hilang
+      statusTerakhir = st;
+      d.querySelector(".sw-aksi").innerHTML = {
+        diam: tombolSw("mulai", "Mulai", " penuh"),
+        jalan: tombolSw("jeda", "Jeda", " garis") + tombolSw("stop", "Stop", " bahaya"),
+        jeda: tombolSw("lanjut", "Lanjut") + tombolSw("stop", "Stop", " bahaya"),
+        berhenti: tombolSw("baru", "Mulai baru", " penuh"),
+      }[st];
+    }
+  };
+
+  d.querySelector(".sw-aksi").addEventListener("click", (ev) => {
+    const aksi = ev.target.closest("[data-sw]")?.dataset.sw;
+    if (!aksi) return;
+    const s = baca(), now = Date.now();
+    if (aksi === "mulai" || aksi === "baru") simpan({ jalan: true, mulaiMs: now, akumulasi: 0, berhenti: false });
+    if (aksi === "jeda") simpan({ ...s, jalan: false, akumulasi: lewat(s) });
+    if (aksi === "lanjut") simpan({ ...s, jalan: true, mulaiMs: now });
+    if (aksi === "stop") simpan({ ...s, jalan: false, akumulasi: lewat(s), berhenti: true });
+    gambar();
+    d.querySelector(".sw-aksi button")?.focus();
+  });
+  d.querySelector(".sw-tutup").onclick = () => d.close();
+  d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); }); // ketuk latar = tutup
+  d.addEventListener("close", () => { clearInterval(gambarId); gelembung.focus(); });
+
+  // getar sekali saat putaran 30 menit lewat (kalau perangkat mendukung)
+  let putaranTerakhir = Math.floor(lewat() / PUTARAN_MS);
+  setInterval(() => {
+    const p = Math.floor(lewat() / PUTARAN_MS);
+    if (p > putaranTerakhir && aktif() === "jalan") navigator.vibrate?.([200, 100, 200]);
+    putaranTerakhir = p;
+  }, 1000);
+
+  return {
+    aktif: () => aktif(),
+    lewat: () => lewat(),
+    buka() {
+      statusTerakhir = null;
+      gambar();
+      d.showModal();
+      clearInterval(gambarId);
+      gambarId = setInterval(gambar, 50);
     },
   };
 }
@@ -1269,9 +1381,9 @@ async function halamanTryout() {
     const ket = el("h-waktu");
     if (ket) {
       ket.innerHTML = `学科 <b>${pctTeori}%</b> (${benarTeori}/${batasKasus}) · ` +
-        `実技 <b>${pctKasus}%</b> (${benarKasus}/${kasus.length}) · ambang lulus 90% tiap bagian`;
+        `実技 <b>${pctKasus}%</b> (${benarKasus}/${kasus.length}) · ambang lulus 90% tiap bagian` +
+        `<br>Waktu terpakai ${Math.floor((TRY_MENIT * 60 - sisaDetik) / 60)} menit`;
     }
-    el("h-waktu").textContent = `Skor ${skor} · waktu terpakai ${Math.floor((TRY_MENIT * 60 - sisaDetik) / 60)} menit`;
     el("h-rincian").innerHTML = catatan.map((c) =>
       `<div class="baris-rincian${c.benar ? "" : " lewat"}">
         <span class="no">${c.no}</span>
