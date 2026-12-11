@@ -108,10 +108,7 @@ function catatWaktu(uid) {
   kirimWaktu(uid);
   let detik = 0, terakhirKirim = Date.now(), terakhirKal = 0;
   const gelembung = buatGelembung();
-  const segarkan = () => {
-    // detik % TIK = detik aktif yang belum masuk catatan
-    gelembung.tampil((bacaWaktu(uid)[tglLokal(new Date())] || 0) + (detik % TIK));
-  };
+  const segarkan = () => gelembung.tampil();
   const catat = (n) => {
     const tambahan = { [tglLokal(new Date())]: n };
     tambahKe(kunciWaktu(uid), tambahan);
@@ -138,7 +135,7 @@ function buatGelembung() {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "gelembung";
-  b.setAttribute("aria-label", "Waktu belajar hari ini, ketuk untuk buka stopwatch");
+  b.setAttribute("aria-label", "Stopwatch belajar, ketuk untuk buka");
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span class="g-waktu">0:00</span>`;
   document.body.appendChild(b);
   const sw = buatStopwatch(b);
@@ -186,12 +183,12 @@ function buatGelembung() {
   return {
     swAmbil: () => sw.ambilBaru(),
     swAktif: () => sw.aktif(),
-    tampil(total) {
-      // stopwatch aktif (jalan/jeda) menggantikan waktu belajar harian di gelembung
+    tampil() {
+      // gelembung = waktu stopwatch (total harian ada di kalender)
       const aktif = sw.aktif();
       b.classList.toggle("sw-jalan", aktif === "jalan");
       b.classList.toggle("sw-jeda", aktif === "jeda");
-      b.querySelector(".g-waktu").textContent = aktif ? formatJam(Math.floor(sw.lewat() / 1000)) : formatJam(total);
+      b.querySelector(".g-waktu").textContent = formatJam(Math.floor(sw.lewat() / 1000));
       pasang(); // lebar teks bisa berubah, posisi kanan perlu dihitung ulang
     },
   };
