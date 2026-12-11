@@ -106,23 +106,28 @@ function catatWaktu(uid) {
   if (localStorage.getItem(kunciAntre(uid)) === null)
     localStorage.setItem(kunciAntre(uid), localStorage.getItem(kunciWaktu(uid)) || "{}");
   kirimWaktu(uid);
-  let tik = 0, detik = 0;
+  let detik = 0, terakhirKirim = Date.now(), terakhirKal = 0;
   const gelembung = buatGelembung();
   const segarkan = () => {
     // detik % TIK = detik aktif yang belum masuk catatan
     gelembung.tampil((bacaWaktu(uid)[tglLokal(new Date())] || 0) + (detik % TIK));
   };
+  const catat = (n) => {
+    const tambahan = { [tglLokal(new Date())]: n };
+    tambahKe(kunciWaktu(uid), tambahan);
+    tambahKe(kunciAntre(uid), tambahan);
+    const now = Date.now();
+    if (now - terakhirKirim >= TIK * KIRIM_TIAP * 1000) { terakhirKirim = now; kirimWaktu(uid); }
+    if (el("kalender") && now - terakhirKal >= TIK * 1000) { terakhirKal = now; tampilKalender(uid); }
+  };
   segarkan();
   setInterval(() => {
-    // hanya dihitung saat tab terlihat dan jendela aktif
-    if (document.visibilityState !== "visible" || !document.hasFocus()) return;
-    if (++detik % TIK === 0) {
-      const tambahan = { [tglLokal(new Date())]: TIK };
-      tambahKe(kunciWaktu(uid), tambahan);
-      tambahKe(kunciAntre(uid), tambahan);
-      if (++tik % KIRIM_TIAP === 0) kirimWaktu(uid);
-      if (el("kalender")) tampilKalender(uid);
-    }
+    // stopwatch jalan = waktu belajar, walau tab di belakang (interval bisa diperlambat, jadi dikejar dari selisih)
+    const dariSw = gelembung.swAmbil();
+    if (dariSw) catat(dariSw);
+    // tanpa stopwatch: hanya dihitung saat tab terlihat dan jendela aktif
+    else if (gelembung.swAktif() !== "jalan" && document.visibilityState === "visible" && document.hasFocus()
+      && ++detik % TIK === 0) catat(TIK);
     segarkan();
   }, 1000);
 }
@@ -179,6 +184,8 @@ function buatGelembung() {
   });
 
   return {
+    swAmbil: () => sw.ambilBaru(),
+    swAktif: () => sw.aktif(),
     tampil(total) {
       // stopwatch aktif (jalan/jeda) menggantikan waktu belajar harian di gelembung
       const aktif = sw.aktif();
@@ -232,7 +239,7 @@ function buatStopwatch(gelembung) {
   d.innerHTML = `
     <div class="sw-kepala"><b>Stopwatch</b><button type="button" class="sw-tutup" aria-label="Tutup">×</button></div>
     <p class="sw-waktu" role="timer">00:00.00</p>
-    <p class="sw-ket">Putaran otomatis tiap 30 menit</p>
+    <p class="sw-ket">Putaran otomatis tiap 30 menit · berhenti saat pindah tab/aplikasi</p>
     <div class="sw-tabel-bungkus"><table class="sw-tabel">
       <thead><tr><th>Putaran</th><th>Waktu lap</th><th>Waktu keseluruhan</th></tr></thead>
       <tbody></tbody>
@@ -278,6 +285,19 @@ function buatStopwatch(gelembung) {
   d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); }); // ketuk latar = tutup
   d.addEventListener("close", () => { clearInterval(gambarId); gelembung.focus(); });
 
+  // pindah tab/aplikasi = jeda otomatis, balik lagi = lanjut (sama seperti timer harian)
+  const cekLayar = () => {
+    const s = baca(), diLayar = document.visibilityState === "visible" && document.hasFocus();
+    if (!diLayar && s.jalan) simpan({ ...s, jalan: false, akumulasi: lewat(s), autoJeda: true });
+    else if (diLayar && s.autoJeda && !s.jalan && !s.berhenti) simpan({ ...s, jalan: true, mulaiMs: Date.now(), autoJeda: false });
+    else return;
+    gambar();
+  };
+  addEventListener("blur", cekLayar);
+  addEventListener("focus", cekLayar);
+  document.addEventListener("visibilitychange", cekLayar);
+  cekLayar(); // halaman baru setelah pindah halaman di situs ini
+
   // getar sekali saat putaran 30 menit lewat (kalau perangkat mendukung)
   let putaranTerakhir = Math.floor(lewat() / PUTARAN_MS);
   setInterval(() => {
@@ -289,6 +309,12 @@ function buatStopwatch(gelembung) {
   return {
     aktif: () => aktif(),
     lewat: () => lewat(),
+    // detik stopwatch yang belum masuk kalender; ditandai tercatat supaya tidak dihitung dua kali
+    ambilBaru() {
+      const s = baca(), tercatat = s.tercatat || 0, dt = Math.floor((lewat(s) - tercatat) / 1000);
+      if (dt > 0) simpan({ ...s, tercatat: tercatat + dt * 1000 });
+      return Math.max(0, dt);
+    },
     buka() {
       statusTerakhir = null;
       gambar();
