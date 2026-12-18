@@ -236,7 +236,7 @@ function buatStopwatch(gelembung) {
   d.innerHTML = `
     <div class="sw-kepala"><b>Stopwatch</b><button type="button" class="sw-tutup" aria-label="Tutup">×</button></div>
     <p class="sw-waktu" role="timer">00:00.00</p>
-    <p class="sw-ket">Putaran otomatis tiap 30 menit · berhenti saat pindah tab/aplikasi</p>
+    <p class="sw-ket">Putaran otomatis tiap 30 menit · tetap jalan saat pindah tab/aplikasi</p>
     <div class="sw-tabel-bungkus"><table class="sw-tabel">
       <thead><tr><th>Putaran</th><th>Waktu lap</th><th>Waktu keseluruhan</th></tr></thead>
       <tbody></tbody>
@@ -282,18 +282,11 @@ function buatStopwatch(gelembung) {
   d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); }); // ketuk latar = tutup
   d.addEventListener("close", () => { clearInterval(gambarId); gelembung.focus(); });
 
-  // pindah tab/aplikasi = jeda otomatis, balik lagi = lanjut (sama seperti timer harian)
-  const cekLayar = () => {
-    const s = baca(), diLayar = document.visibilityState === "visible" && document.hasFocus();
-    if (!diLayar && s.jalan) simpan({ ...s, jalan: false, akumulasi: lewat(s), autoJeda: true });
-    else if (diLayar && s.autoJeda && !s.jalan && !s.berhenti) simpan({ ...s, jalan: true, mulaiMs: Date.now(), autoJeda: false });
-    else return;
-    gambar();
-  };
-  addEventListener("blur", cekLayar);
-  addEventListener("focus", cekLayar);
-  document.addEventListener("visibilitychange", cekLayar);
-  cekLayar(); // halaman baru setelah pindah halaman di situs ini
+  // Stopwatch TIDAK dijeda saat pindah tab/aplikasi (buka terjemahan, searching, dll): waktu dihitung
+  // dari selisih jam perangkat, jadi tetap akurat walau halaman di belakang. Hanya Jeda/Stop manual yang menghentikan.
+  // Sisa jeda otomatis dari versi lama: lanjutkan sekali supaya tidak tertinggal.
+  { const s0 = baca(); if (s0.autoJeda) simpan({ ...s0, autoJeda: false, jalan: !s0.berhenti, mulaiMs: Date.now() }); }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && d.open) gambar(); });
 
   // getar sekali saat putaran 30 menit lewat (kalau perangkat mendukung)
   let putaranTerakhir = Math.floor(lewat() / PUTARAN_MS);
@@ -347,6 +340,11 @@ async function muatWaktu(uid) {
   tampilKalender(uid);
 }
 
+const TARGET_BULAN_JAM = 16; // target belajar per bulan
+const formatJamMenit = (detik) => {
+  const m = Math.floor(detik / 60), j = Math.floor(m / 60);
+  return j ? `${j} jam${m % 60 ? ` ${m % 60} menit` : ""}` : `${m} menit`;
+};
 const formatMenit = (detik) => {
   const m = Math.floor(detik / 60);
   return `${m}min (${+(m / 60).toFixed(1)}H)`;
@@ -380,6 +378,15 @@ function tampilKalender(uid) {
       <span class="kal-bulan">${namaBulan}<small>total ${formatMenit(total)}</small></span>
       <button class="kal-nav" data-geser="1" aria-label="Bulan berikutnya">›</button>
     </div>
+    ${(() => {
+      const target = TARGET_BULAN_JAM * 3600, kurang = target - Math.floor(total / 60) * 60;
+      const persen = Math.min(100, Math.floor((total / target) * 100));
+      return `<div class="kal-target${kurang <= 0 ? " tercapai" : ""}">
+        <div class="kal-target-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${persen}"><span style="width:${persen}%"></span></div>
+        <p>Target ${TARGET_BULAN_JAM} jam/bulan · belajar <b>${formatJamMenit(total)}</b> · ${kurang <= 0
+          ? `<b class="ok">target tercapai ✓</b>` : `kurang <b>${formatJamMenit(kurang)}</b> lagi`}</p>
+      </div>`;
+    })()}
     <div class="kal-grid">${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((h) => `<span class="kal-hari">${h}</span>`).join("")}${sel}</div>`;
   kotak.querySelectorAll("[data-geser]").forEach((b) => (b.onclick = () => {
     bulanKal = new Date(th, bl + Number(b.dataset.geser), 1);
@@ -388,36 +395,65 @@ function tampilKalender(uid) {
 }
 
 /* ---------------- soal buatan sendiri (tabel soal_saya, db/soal-saya.sql) ---------------- */
+const KATEGORI_SAYA = { tg2: "Tg 2", arti: "Arti perkata", singkatan: "Singkatan" };
+// isian dibandingkan tanpa beda huruf besar/kecil, lebar penuh/setengah, dan spasi berlebih
+const normIsian = (t) => String(t || "").normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+
 async function soalSaya() {
   const daftar = el("ss-daftar"), form = el("ss-form");
+  const atur = () => { // tampilkan input sesuai tipe jawaban
+    const isian = el("ss-tipe").value === "isian";
+    el("ss-isian").hidden = !isian;
+    el("ss-pilihan").hidden = isian;
+    el("ss-jawab-teks").required = isian;
+    [0, 1].forEach((j) => { el(`ss-p${j}`).required = !isian; });
+    form.querySelector('input[name="ss-benar"]').required = !isian;
+  };
+  el("ss-tipe").onchange = atur;
+  form.addEventListener("reset", () => setTimeout(atur));
+  atur();
   // pesan di dekat form: kabar() ada di atas halaman, tidak kelihatan dari sini
   const pesan = (t, ok = false) => { el("ss-pesan").textContent = t; el("ss-pesan").className = "kecil ss-pesan" + (ok ? " ok" : " salah"); };
   const muat = async () => {
-    const { data, error } = await db.from("soal_saya").select("id,pertanyaan,pilihan,jawaban").order("dibuat", { ascending: false });
+    const { data, error } = await db.from("soal_saya").select("id,pertanyaan,pilihan,jawaban,kategori,tipe,jawaban_teks").order("dibuat", { ascending: false });
     if (error) { daftar.innerHTML = `<p class="kecil">Gagal memuat soal: ${esc2(error.message)}</p>`; return; }
     const kerjain = el("ss-kerjain");
     kerjain.hidden = !data.length;
-    kerjain.textContent = `Kerjakan soal saya (${data.length})`;
+    kerjain.textContent = `Kerjakan semua soal saya (${data.length})`;
+    // satu tombol per kategori yang sudah berisi soal
+    el("ss-kat-tombol").innerHTML = Object.entries(KATEGORI_SAYA).map(([k, nama]) => {
+      const n = data.filter((s) => s.kategori === k).length;
+      return n ? `<a class="tombol garis" href="kuis.html?saya=1&kat=${k}">${nama} (${n})</a>` : "";
+    }).join("");
     daftar.innerHTML = data.length
       ? data.map((s) => `<div class="ss-item">
-          <div class="ss-isi"><p class="ss-tanya">${esc2(s.pertanyaan)}</p>
-          <p class="kecil">Jawaban: <b>${String.fromCharCode(65 + s.jawaban)}. ${esc2(s.pilihan[s.jawaban])}</b></p></div>
+          <div class="ss-isi"><p class="ss-kat-label">${KATEGORI_SAYA[s.kategori] || ""} · ${s.tipe === "isian" ? "isian" : "pilihan ganda"}</p>
+          <p class="ss-tanya">${esc2(s.pertanyaan)}</p>
+          <p class="kecil">Jawaban: <b>${s.tipe === "isian" ? esc2(s.jawaban_teks) : `${String.fromCharCode(65 + s.jawaban)}. ${esc2(s.pilihan[s.jawaban])}`}</b></p></div>
           <button type="button" class="aksi ghost" data-hapus="${s.id}" aria-label="Hapus soal">Hapus</button></div>`).join("")
       : `<p class="kecil ss-kosong">Belum ada soal. Tekan "+ Tambah soal".</p>`;
   };
 
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const isi = [0, 1, 2, 3].map((j) => el(`ss-p${j}`).value.trim());
-    const pilih = Number(form.querySelector('input[name="ss-benar"]:checked')?.value);
-    if (!isi[pilih]) return pesan("Pilihan yang ditandai benar masih kosong.");
-    // pilihan kosong (C/D) dibuang, indeks jawaban digeser ikut
-    const pilihan = isi.filter(Boolean);
-    const jawaban = isi.slice(0, pilih).filter(Boolean).length;
+    const isian = el("ss-tipe").value === "isian";
+    let pilihan = [], jawaban = 0, jawabanTeks = null;
+    if (isian) {
+      jawabanTeks = el("ss-jawab-teks").value.trim();
+      if (!jawabanTeks) return pesan("Jawaban isian masih kosong.");
+    } else {
+      const isi = [0, 1, 2, 3].map((j) => el(`ss-p${j}`).value.trim());
+      const pilih = Number(form.querySelector('input[name="ss-benar"]:checked')?.value);
+      if (!isi[pilih]) return pesan("Pilihan yang ditandai benar masih kosong.");
+      // pilihan kosong (C/D) dibuang, indeks jawaban digeser ikut
+      pilihan = isi.filter(Boolean);
+      jawaban = isi.slice(0, pilih).filter(Boolean).length;
+    }
     const tombol = form.querySelector('[type="submit"]');
     tombol.disabled = true;
     const { error } = await db.from("soal_saya").insert({
       pertanyaan: el("ss-tanya").value.trim(), pilihan, jawaban,
+      kategori: el("ss-kat").value, tipe: isian ? "isian" : "pilihan", jawaban_teks: jawabanTeks,
       penjelasan: el("ss-jelas").value.trim() || null,
     });
     tombol.disabled = false;
@@ -614,11 +650,17 @@ async function halamanKuis() {
     el("label-kuis").textContent = "Soal buatan sendiri";
     el("judul-kuis").textContent = "Kuis soal saya";
   }
-  let { data: semuaSoal, error } = await (saya ? db.from("soal_saya").select("*").order("dibuat") : q);
+  const kat = params.get("kat"); // ?saya=1&kat=tg2|arti|singkatan
+  let qs = db.from("soal_saya").select("*").order("dibuat");
+  if (saya && KATEGORI_SAYA[kat]) {
+    qs = qs.eq("kategori", kat);
+    el("judul-kuis").textContent = "Kuis soal saya · " + KATEGORI_SAYA[kat];
+  }
+  let { data: semuaSoal, error } = await (saya ? qs : q);
   if (error) return kabar("Gagal memuat soal: " + error.message);
   if (saya) {
     if (!semuaSoal.length) return kabar("Belum ada soal buatan sendiri. Tambah dulu di beranda.");
-    semuaSoal = semuaSoal.map((s) => ({ ...s, kategori: "Soal saya" }));
+    semuaSoal = semuaSoal.map((s) => ({ ...s, kategori: KATEGORI_SAYA[s.kategori] || "Soal saya" }));
   }
 
   // kalau bab itu belum punya soal: coba kategori, lalu semua soal
@@ -653,7 +695,12 @@ async function halamanKuis() {
     else { g.hidden = true; g.removeAttribute("src"); }
 
     const opsi = el("k-opsi");
-    if (s.pilihan_gambar && s.pilihan_gambar.length) {
+    if (s.tipe === "isian") {
+      opsi.className = "opsi-isian";
+      opsi.innerHTML = `<form class="isian-form" autocomplete="off"><input type="text" id="k-isian" maxlength="300" placeholder="Ketik jawabanmu" required aria-label="Jawaban"><button type="submit" class="tombol penuh">Periksa</button></form>`;
+      opsi.querySelector("form").onsubmit = (ev) => { ev.preventDefault(); jawab(s, null, null, el("k-isian").value); };
+      el("k-isian").focus();
+    } else if (s.pilihan_gambar && s.pilihan_gambar.length) {
       opsi.className = "pilihan-gambar";
       opsi.innerHTML = s.pilihan_gambar.map((g2, j) =>
         `<button class="pilihan opsi-gambar" data-j="${j}" aria-label="pilihan ${j + 1}"><img src="${g2}" alt=""></button>`).join("");
@@ -672,15 +719,23 @@ async function halamanKuis() {
     mulaiMs = performance.now();
   }
 
-  async function jawab(s, j, tombol) {
+  async function jawab(s, j, tombol, teks = "") {
     if (kunci) return;
     kunci = true;
     const ms = performance.now() - mulaiMs;
-    const tepat = j === s.jawaban;
+    const isian = s.tipe === "isian";
+    const tepat = isian ? normIsian(teks) === normIsian(s.jawaban_teks) : j === s.jawaban;
     const semua = el("k-opsi").querySelectorAll(".pilihan");
-    tombol.classList.add(tepat ? "benar" : "salah");
-    if (!tepat) semua[s.jawaban]?.classList.add("benar");
-    semua.forEach((b) => (b.disabled = true));
+    if (isian) {
+      const f = el("k-isian");
+      f.disabled = true;
+      f.classList.add(tepat ? "benar" : "salah");
+      el("k-opsi").querySelector("button").disabled = true;
+    } else {
+      tombol.classList.add(tepat ? "benar" : "salah");
+      if (!tepat) semua[s.jawaban]?.classList.add("benar");
+      semua.forEach((b) => (b.disabled = true));
+    }
 
     if (tepat) benar++;
     else if (sesi && !saya) await db.from("salah").insert({ user_id: sesi.user.id, soal_id: s.id }); // soal_id merujuk tabel soal, bukan soal_saya
@@ -688,10 +743,10 @@ async function halamanKuis() {
     const jelEl = el("k-jelasin");
     const nada = tepat
       ? '<p class="status-jawab ok">✓ Benar</p>'
-      : `<p class="status-jawab no">✗ Salah — jawaban yang benar: ${hurufOpsi(s, s.jawaban)}</p>`;
+      : `<p class="status-jawab no">✗ Salah — jawaban yang benar: ${isian ? "<b>" + esc2(s.jawaban_teks) + "</b>" : hurufOpsi(s, s.jawaban)}</p>`;
     jelEl.innerHTML = nada + (jelEl.dataset.bahas || panelBahas(s));
     jelEl.hidden = false;
-    tandaOpsi(el("k-opsi"), s.jawaban, j);
+    if (!isian) tandaOpsi(el("k-opsi"), s.jawaban, j);
     const panel = el("k-sumber").querySelector(".sumber");
     if (panel) panel.hidden = false;
 

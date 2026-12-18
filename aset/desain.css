@@ -587,3 +587,22 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .ss-isi { flex: 1; min-width: 0; }
 .ss-tanya { font-family: var(--jp); font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
 .ss-kosong { padding-top: 4px; }
+
+/* target belajar per bulan (di bawah kepala kalender) */
+.kal-target { margin: 4px 0 12px; }
+.kal-target p { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.kal-target p b { color: var(--ink); }
+.kal-target p b.ok { color: var(--ok); }
+.kal-target-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.kal-target-bar span { display: block; height: 100%; border-radius: 99px; background: var(--brand); transition: width .3s var(--ease); }
+.kal-target.tercapai .kal-target-bar span { background: var(--ok-solid); }
+
+/* soal buatan sendiri: kategori + isian */
+.ss-kat-tombol { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.ss-kat-tombol .tombol { flex: 1 1 auto; min-height: 40px; padding: 8px 12px; font-size: 14px; }
+.ss-kat-label { margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--brand); }
+#ss-isian[hidden], #ss-pilihan[hidden] { display: none; }
+.isian-form { display: flex; flex-direction: column; gap: 10px; }
+.isian-form input[type="text"] { margin: 0; min-height: 52px; font-family: var(--jp); font-size: 18px; }
+.isian-form input.benar { border-color: var(--ok-solid); background: var(--ok-soft); }
+.isian-form input.salah { border-color: var(--bad); background: var(--bad-soft); }

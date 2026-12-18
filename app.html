@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>特定技能2号 — Beranda</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261211e">
+<link rel="stylesheet" href="aset/desain.css?v=20261218a">
 </head>
 <body data-page="beranda">
 <header class="atas">
@@ -63,14 +63,34 @@
   <div class="peti soal-saya">
     <p class="kecil">Tulis soal dan jawabannya sendiri, lalu kerjakan seperti kuis. Hanya kamu yang bisa lihat.</p>
     <a class="tombol penuh" id="ss-kerjain" href="kuis.html?saya=1" hidden>Kerjakan soal saya</a>
+    <div class="ss-kat-tombol" id="ss-kat-tombol"></div>
     <details class="ss-form-bungkus">
       <summary class="tombol garis penuh">+ Tambah soal</summary>
       <form id="ss-form">
         <div class="baris">
+          <label for="ss-kat">Kategori</label>
+          <select id="ss-kat" required>
+            <option value="tg2">Tg 2</option>
+            <option value="arti">Arti perkata</option>
+            <option value="singkatan">Singkatan</option>
+          </select>
+        </div>
+        <div class="baris">
+          <label for="ss-tipe">Tipe jawaban</label>
+          <select id="ss-tipe" required>
+            <option value="pilihan">Pilihan ganda (A B C D)</option>
+            <option value="isian">Isian</option>
+          </select>
+        </div>
+        <div class="baris">
           <label for="ss-tanya">Soal</label>
           <textarea id="ss-tanya" rows="3" maxlength="1000" required placeholder="mis. 予約を受けるときに必ず行うことは？"></textarea>
         </div>
-        <fieldset class="ss-opsi">
+        <div class="baris" id="ss-isian" hidden>
+          <label for="ss-jawab-teks">Jawaban yang benar</label>
+          <input type="text" id="ss-jawab-teks" maxlength="300" placeholder="mis. 予約">
+        </div>
+        <fieldset class="ss-opsi" id="ss-pilihan">
           <legend>Pilihan jawaban · pilih bulatan di jawaban yang benar</legend>
           <label class="ss-baris-opsi"><input type="radio" name="ss-benar" value="0" required aria-label="A benar"><span>A</span><input type="text" id="ss-p0" maxlength="300" required placeholder="Pilihan A"></label>
           <label class="ss-baris-opsi"><input type="radio" name="ss-benar" value="1" aria-label="B benar"><span>B</span><input type="text" id="ss-p1" maxlength="300" required placeholder="Pilihan B"></label>
@@ -90,7 +110,7 @@
 
   <p class="kecil" id="versi" style="margin-top:20px;color:var(--muted)">build 28-10 · AH</p>
 </div>
-<script src="aset/konfig.js?v=20261211e"></script>
-<script type="module" src="aset/app.js?v=20261211e"></script>
+<script src="aset/konfig.js?v=20261218a"></script>
+<script type="module" src="aset/app.js?v=20261218a"></script>
 </body>
 </html>
