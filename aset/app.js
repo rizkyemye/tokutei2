@@ -213,6 +213,9 @@ const formatStopwatch = (ms) => {
 // Putaran otomatis tiap 30 menit dihitung dari waktu berjalan, jadi tidak perlu disimpan.
 const PUTARAN_MS = 30 * 60 * 1000;
 const KUNCI_SW = "stopwatch";
+// Stopwatch tetap jalan saat pindah ke app lain (translate, searching), tapi hanya sampai batas ini.
+// Lewat dari itu (layar mati, ditinggal lama) kelebihannya tidak dihitung, supaya waktu belajar akurat.
+const BATAS_PERGI_MS = 5 * 60 * 1000;
 const IKON = {
   mulai: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   jeda: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
@@ -227,7 +230,9 @@ function buatStopwatch(gelembung) {
     catch { return { jalan: false, mulaiMs: 0, akumulasi: 0, berhenti: false }; }
   };
   const simpan = (s) => localStorage.setItem(KUNCI_SW, JSON.stringify(s));
-  const lewat = (s = baca()) => s.akumulasi + (s.jalan ? Date.now() - s.mulaiMs : 0);
+  // s.pergi = saat app ditinggal; hitungan berhenti di pergi + BATAS_PERGI_MS
+  const lewat = (s = baca()) => s.akumulasi + (s.jalan
+    ? Math.max(0, Math.min(Date.now(), s.pergi ? s.pergi + BATAS_PERGI_MS : Infinity) - s.mulaiMs) : 0);
   const aktif = (s = baca()) => (s.jalan ? "jalan" : s.akumulasi > 0 && !s.berhenti ? "jeda" : "");
 
   const d = document.createElement("dialog");
@@ -236,7 +241,7 @@ function buatStopwatch(gelembung) {
   d.innerHTML = `
     <div class="sw-kepala"><b>Stopwatch</b><button type="button" class="sw-tutup" aria-label="Tutup">×</button></div>
     <p class="sw-waktu" role="timer">00:00.00</p>
-    <p class="sw-ket">Putaran otomatis tiap 30 menit · tetap jalan saat pindah tab/aplikasi</p>
+    <p class="sw-ket">Putaran otomatis tiap 30 menit · tetap jalan saat pindah tab/aplikasi (maks. 5 menit)</p>
     <div class="sw-tabel-bungkus"><table class="sw-tabel">
       <thead><tr><th>Putaran</th><th>Waktu lap</th><th>Waktu keseluruhan</th></tr></thead>
       <tbody></tbody>
@@ -272,9 +277,9 @@ function buatStopwatch(gelembung) {
     if (!aksi) return;
     const s = baca(), now = Date.now();
     if (aksi === "mulai" || aksi === "baru") simpan({ jalan: true, mulaiMs: now, akumulasi: 0, berhenti: false });
-    if (aksi === "jeda") simpan({ ...s, jalan: false, akumulasi: lewat(s) });
+    if (aksi === "jeda") simpan({ ...s, jalan: false, akumulasi: lewat(s), pergi: 0 });
     if (aksi === "lanjut") simpan({ ...s, jalan: true, mulaiMs: now });
-    if (aksi === "stop") simpan({ ...s, jalan: false, akumulasi: lewat(s), berhenti: true });
+    if (aksi === "stop") simpan({ ...s, jalan: false, akumulasi: lewat(s), berhenti: true, pergi: 0 });
     gambar();
     d.querySelector(".sw-aksi button")?.focus();
   });
@@ -282,11 +287,21 @@ function buatStopwatch(gelembung) {
   d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); }); // ketuk latar = tutup
   d.addEventListener("close", () => { clearInterval(gambarId); gelembung.focus(); });
 
-  // Stopwatch TIDAK dijeda saat pindah tab/aplikasi (buka terjemahan, searching, dll): waktu dihitung
-  // dari selisih jam perangkat, jadi tetap akurat walau halaman di belakang. Hanya Jeda/Stop manual yang menghentikan.
-  // Sisa jeda otomatis dari versi lama: lanjutkan sekali supaya tidak tertinggal.
+  // Stopwatch tidak dijeda saat pindah tab/aplikasi: waktu dihitung dari selisih jam perangkat.
+  // Tapi ditinggal > BATAS_PERGI_MS: kelebihannya dibuang (hitungan membeku di batas, lalu dilanjut dari sana saat balik).
+  const cekLayar = () => {
+    const s = baca(), diLayar = document.visibilityState === "visible" && document.hasFocus();
+    if (!diLayar && s.jalan && !s.pergi) simpan({ ...s, pergi: Date.now() });
+    else if (diLayar && s.pergi) simpan({ ...s, akumulasi: lewat(s), mulaiMs: Date.now(), pergi: 0 });
+    else return;
+    gambar();
+  };
+  addEventListener("blur", cekLayar);
+  addEventListener("focus", cekLayar);
+  document.addEventListener("visibilitychange", cekLayar);
+  cekLayar(); // halaman baru / app dibuka lagi setelah ditinggal
+  // sisa jeda otomatis dari versi lama: lanjutkan sekali supaya tidak tertinggal
   { const s0 = baca(); if (s0.autoJeda) simpan({ ...s0, autoJeda: false, jalan: !s0.berhenti, mulaiMs: Date.now() }); }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && d.open) gambar(); });
 
   // getar sekali saat putaran 30 menit lewat (kalau perangkat mendukung)
   let putaranTerakhir = Math.floor(lewat() / PUTARAN_MS);
