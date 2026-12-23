@@ -106,7 +106,7 @@ function catatWaktu(uid) {
   if (localStorage.getItem(kunciAntre(uid)) === null)
     localStorage.setItem(kunciAntre(uid), localStorage.getItem(kunciWaktu(uid)) || "{}");
   kirimWaktu(uid);
-  let detik = 0, terakhirKirim = Date.now(), terakhirKal = 0;
+  let terakhirKirim = Date.now(), terakhirKal = 0;
   const gelembung = buatGelembung();
   const segarkan = () => gelembung.tampil();
   const catat = (n) => {
@@ -119,12 +119,10 @@ function catatWaktu(uid) {
   };
   segarkan();
   setInterval(() => {
-    // stopwatch jalan = waktu belajar, walau tab di belakang (interval bisa diperlambat, jadi dikejar dari selisih)
+    // hanya stopwatch yang dihitung sebagai waktu belajar (app kebuka tanpa stopwatch jalan = tidak dihitung).
+    // Walau tab di belakang interval bisa diperlambat, jadi dikejar dari selisih.
     const dariSw = gelembung.swAmbil();
     if (dariSw) catat(dariSw);
-    // tanpa stopwatch: hanya dihitung saat tab terlihat dan jendela aktif
-    else if (gelembung.swAktif() !== "jalan" && document.visibilityState === "visible" && document.hasFocus()
-      && ++detik % TIK === 0) catat(TIK);
     segarkan();
   }, 1000);
 }
