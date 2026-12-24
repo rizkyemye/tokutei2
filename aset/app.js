@@ -214,6 +214,8 @@ const KUNCI_SW = "stopwatch";
 // Stopwatch tetap jalan saat pindah ke app lain (translate, searching), tapi hanya sampai batas ini.
 // Lewat dari itu (layar mati, ditinggal lama) kelebihannya tidak dihitung, supaya waktu belajar akurat.
 const BATAS_PERGI_MS = 5 * 60 * 1000;
+// Selisih antar detakan > ini = laptop/HP tidur atau halaman dibekukan: celahnya bukan waktu belajar.
+const CELAH_TIDUR_MS = 15 * 1000;
 const IKON = {
   mulai: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   jeda: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
@@ -247,7 +249,7 @@ function buatStopwatch(gelembung) {
     <div class="sw-aksi"></div>`;
   document.body.appendChild(d);
 
-  let gambarId = null, statusTerakhir = null;
+  let gambarId = null, statusTerakhir = null, tikTerakhir = Date.now();
   const gambar = () => {
     const s = baca(), e = lewat(s), st = aktif(s) || (s.berhenti ? "berhenti" : "diam");
     d.querySelector(".sw-waktu").textContent = formatStopwatch(e);
@@ -287,9 +289,10 @@ function buatStopwatch(gelembung) {
 
   // Stopwatch tidak dijeda saat pindah tab/aplikasi: waktu dihitung dari selisih jam perangkat.
   // Tapi ditinggal > BATAS_PERGI_MS: kelebihannya dibuang (hitungan membeku di batas, lalu dilanjut dari sana saat balik).
-  const cekLayar = () => {
+  // awal = pemanggilan saat halaman baru dibuka: tab yang lahir di background tidak boleh menandai "pergi" milik tab lain.
+  const cekLayar = (awal) => {
     const s = baca(), diLayar = document.visibilityState === "visible" && document.hasFocus();
-    if (!diLayar && s.jalan && !s.pergi) simpan({ ...s, pergi: Date.now() });
+    if (!diLayar && s.jalan && !s.pergi && awal !== true) simpan({ ...s, pergi: Date.now() });
     else if (diLayar && s.pergi) simpan({ ...s, akumulasi: lewat(s), mulaiMs: Date.now(), pergi: 0 });
     else return;
     gambar();
@@ -297,7 +300,7 @@ function buatStopwatch(gelembung) {
   addEventListener("blur", cekLayar);
   addEventListener("focus", cekLayar);
   document.addEventListener("visibilitychange", cekLayar);
-  cekLayar(); // halaman baru / app dibuka lagi setelah ditinggal
+  cekLayar(true); // halaman baru / app dibuka lagi setelah ditinggal
   // sisa jeda otomatis dari versi lama: lanjutkan sekali supaya tidak tertinggal
   { const s0 = baca(); if (s0.autoJeda) simpan({ ...s0, autoJeda: false, jalan: !s0.berhenti, mulaiMs: Date.now() }); }
 
@@ -314,7 +317,19 @@ function buatStopwatch(gelembung) {
     lewat: () => lewat(),
     // detik stopwatch yang belum masuk kalender; ditandai tercatat supaya tidak dihitung dua kali
     ambilBaru() {
-      const s = baca(), tercatat = s.tercatat || 0, dt = Math.floor((lewat(s) - tercatat) / 1000);
+      const now = Date.now(), gap = now - tikTerakhir;
+      tikTerakhir = now;
+      let s = baca();
+      if (gap > CELAH_TIDUR_MS) {
+        // tab di background yang timernya diperlambat: jangan hitung di sini, biar dihitung saat kembali (sudah dibatasi)
+        if (document.visibilityState !== "visible") return 0;
+        // tab terlihat tapi detakan terhenti (laptop tidur dll, tanpa event blur): buang celahnya
+        if (s.jalan && !s.pergi) {
+          s = { ...s, mulaiMs: s.mulaiMs + Math.max(0, Math.min(gap - 1000, now - s.mulaiMs)) };
+          simpan(s);
+        }
+      }
+      const tercatat = s.tercatat || 0, dt = Math.floor((lewat(s) - tercatat) / 1000);
       if (dt > 0) simpan({ ...s, tercatat: tercatat + dt * 1000 });
       return Math.max(0, dt);
     },
