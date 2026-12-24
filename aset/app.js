@@ -211,11 +211,8 @@ const formatStopwatch = (ms) => {
 // Putaran otomatis tiap 30 menit dihitung dari waktu berjalan, jadi tidak perlu disimpan.
 const PUTARAN_MS = 30 * 60 * 1000;
 const KUNCI_SW = "stopwatch";
-// Stopwatch tetap jalan saat pindah ke app lain (translate, searching), tapi hanya sampai batas ini.
-// Lewat dari itu (layar mati, ditinggal lama) kelebihannya tidak dihitung, supaya waktu belajar akurat.
-const BATAS_PERGI_MS = 5 * 60 * 1000;
-// Selisih antar detakan > ini = laptop/HP tidur atau halaman dibekukan: celahnya bukan waktu belajar.
-const CELAH_TIDUR_MS = 15 * 1000;
+// Mulai dan Stop sepenuhnya manual: tidak ada jeda/lanjut otomatis. Waktu dihitung dari klik Mulai/Lanjut sampai klik Stop,
+// walau pindah tab/aplikasi. Lupa Stop (layar mati, laptop tidur) = tetap dihitung.
 const IKON = {
   mulai: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   jeda: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
@@ -226,14 +223,13 @@ const tombolSw = (aksi, label, kelas = "") =>
 
 function buatStopwatch(gelembung) {
   const baca = () => {
-    try { return { jalan: false, mulaiMs: 0, akumulasi: 0, berhenti: false, ...JSON.parse(localStorage.getItem(KUNCI_SW)) }; }
-    catch { return { jalan: false, mulaiMs: 0, akumulasi: 0, berhenti: false }; }
+    try { return { jalan: false, mulaiMs: 0, akumulasi: 0, ...JSON.parse(localStorage.getItem(KUNCI_SW)) }; }
+    catch { return { jalan: false, mulaiMs: 0, akumulasi: 0 }; }
   };
   const simpan = (s) => localStorage.setItem(KUNCI_SW, JSON.stringify(s));
-  // s.pergi = saat app ditinggal; hitungan berhenti di pergi + BATAS_PERGI_MS
-  const lewat = (s = baca()) => s.akumulasi + (s.jalan
-    ? Math.max(0, Math.min(Date.now(), s.pergi ? s.pergi + BATAS_PERGI_MS : Infinity) - s.mulaiMs) : 0);
-  const aktif = (s = baca()) => (s.jalan ? "jalan" : s.akumulasi > 0 && !s.berhenti ? "jeda" : "");
+  const lewat = (s = baca()) => s.akumulasi + (s.jalan ? Math.max(0, Date.now() - s.mulaiMs) : 0);
+  // jalan = sedang berjalan; jeda = sudah di-Stop (ada waktu tersimpan, bisa Lanjut / Mulai baru); "" = belum dimulai
+  const aktif = (s = baca()) => (s.jalan ? "jalan" : s.akumulasi > 0 ? "jeda" : "");
 
   const d = document.createElement("dialog");
   d.className = "stopwatch";
@@ -241,7 +237,7 @@ function buatStopwatch(gelembung) {
   d.innerHTML = `
     <div class="sw-kepala"><b>Stopwatch</b><button type="button" class="sw-tutup" aria-label="Tutup">×</button></div>
     <p class="sw-waktu" role="timer">00:00.00</p>
-    <p class="sw-ket">Putaran otomatis tiap 30 menit · tetap jalan saat pindah tab/aplikasi (maks. 5 menit)</p>
+    <p class="sw-ket">Mulai &amp; Stop manual · tetap jalan saat pindah tab/aplikasi · putaran tiap 30 menit</p>
     <div class="sw-tabel-bungkus"><table class="sw-tabel">
       <thead><tr><th>Putaran</th><th>Waktu lap</th><th>Waktu keseluruhan</th></tr></thead>
       <tbody></tbody>
@@ -249,15 +245,15 @@ function buatStopwatch(gelembung) {
     <div class="sw-aksi"></div>`;
   document.body.appendChild(d);
 
-  let gambarId = null, statusTerakhir = null, tikTerakhir = Date.now();
+  let gambarId = null, statusTerakhir = null;
   const gambar = () => {
-    const s = baca(), e = lewat(s), st = aktif(s) || (s.berhenti ? "berhenti" : "diam");
+    const s = baca(), e = lewat(s), st = aktif(s) || "diam";
     d.querySelector(".sw-waktu").textContent = formatStopwatch(e);
     // baris: putaran selesai (tiap 30 menit) + putaran yang sedang berjalan / sisa saat stop
     const penuh = Math.floor(e / PUTARAN_MS), sisa = e - penuh * PUTARAN_MS;
     const baris = [];
     for (let i = 1; i <= penuh; i++) baris.push([i, PUTARAN_MS, i * PUTARAN_MS, ""]);
-    if (sisa > 0 && st !== "diam") baris.push([penuh + 1, sisa, e, s.berhenti ? "" : " sekarang"]);
+    if (sisa > 0 && st !== "diam") baris.push([penuh + 1, sisa, e, st === "jalan" ? " sekarang" : ""]);
     d.querySelector("tbody").innerHTML = baris.reverse().map(([n, lap, tot, k]) =>
       `<tr class="${k.trim()}"><td>${String(n).padStart(2, "0")}</td><td>${formatStopwatch(lap)}</td><td>${formatStopwatch(tot)}</td></tr>`).join("")
       || `<tr><td colspan="3" class="sw-kosong">Belum ada putaran</td></tr>`;
@@ -265,9 +261,8 @@ function buatStopwatch(gelembung) {
       statusTerakhir = st;
       d.querySelector(".sw-aksi").innerHTML = {
         diam: tombolSw("mulai", "Mulai", " penuh"),
-        jalan: tombolSw("jeda", "Jeda", " garis") + tombolSw("stop", "Stop", " bahaya"),
-        jeda: tombolSw("lanjut", "Lanjut") + tombolSw("stop", "Stop", " bahaya"),
-        berhenti: tombolSw("baru", "Mulai baru", " penuh"),
+        jalan: tombolSw("stop", "Stop", " penuh bahaya"),
+        jeda: tombolSw("lanjut", "Lanjut") + tombolSw("baru", "Mulai baru", " garis"),
       }[st];
     }
   };
@@ -276,33 +271,15 @@ function buatStopwatch(gelembung) {
     const aksi = ev.target.closest("[data-sw]")?.dataset.sw;
     if (!aksi) return;
     const s = baca(), now = Date.now();
-    if (aksi === "mulai" || aksi === "baru") simpan({ jalan: true, mulaiMs: now, akumulasi: 0, berhenti: false });
-    if (aksi === "jeda") simpan({ ...s, jalan: false, akumulasi: lewat(s), pergi: 0 });
+    if (aksi === "mulai" || aksi === "baru") simpan({ jalan: true, mulaiMs: now, akumulasi: 0 });
     if (aksi === "lanjut") simpan({ ...s, jalan: true, mulaiMs: now });
-    if (aksi === "stop") simpan({ ...s, jalan: false, akumulasi: lewat(s), berhenti: true, pergi: 0 });
+    if (aksi === "stop") simpan({ ...s, jalan: false, akumulasi: lewat(s) });
     gambar();
     d.querySelector(".sw-aksi button")?.focus();
   });
   d.querySelector(".sw-tutup").onclick = () => d.close();
   d.addEventListener("click", (ev) => { if (ev.target === d) d.close(); }); // ketuk latar = tutup
   d.addEventListener("close", () => { clearInterval(gambarId); gelembung.focus(); });
-
-  // Stopwatch tidak dijeda saat pindah tab/aplikasi: waktu dihitung dari selisih jam perangkat.
-  // Tapi ditinggal > BATAS_PERGI_MS: kelebihannya dibuang (hitungan membeku di batas, lalu dilanjut dari sana saat balik).
-  // awal = pemanggilan saat halaman baru dibuka: tab yang lahir di background tidak boleh menandai "pergi" milik tab lain.
-  const cekLayar = (awal) => {
-    const s = baca(), diLayar = document.visibilityState === "visible" && document.hasFocus();
-    if (!diLayar && s.jalan && !s.pergi && awal !== true) simpan({ ...s, pergi: Date.now() });
-    else if (diLayar && s.pergi) simpan({ ...s, akumulasi: lewat(s), mulaiMs: Date.now(), pergi: 0 });
-    else return;
-    gambar();
-  };
-  addEventListener("blur", cekLayar);
-  addEventListener("focus", cekLayar);
-  document.addEventListener("visibilitychange", cekLayar);
-  cekLayar(true); // halaman baru / app dibuka lagi setelah ditinggal
-  // sisa jeda otomatis dari versi lama: lanjutkan sekali supaya tidak tertinggal
-  { const s0 = baca(); if (s0.autoJeda) simpan({ ...s0, autoJeda: false, jalan: !s0.berhenti, mulaiMs: Date.now() }); }
 
   // getar sekali saat putaran 30 menit lewat (kalau perangkat mendukung)
   let putaranTerakhir = Math.floor(lewat() / PUTARAN_MS);
@@ -317,18 +294,7 @@ function buatStopwatch(gelembung) {
     lewat: () => lewat(),
     // detik stopwatch yang belum masuk kalender; ditandai tercatat supaya tidak dihitung dua kali
     ambilBaru() {
-      const now = Date.now(), gap = now - tikTerakhir;
-      tikTerakhir = now;
-      let s = baca();
-      if (gap > CELAH_TIDUR_MS) {
-        // tab di background yang timernya diperlambat: jangan hitung di sini, biar dihitung saat kembali (sudah dibatasi)
-        if (document.visibilityState !== "visible") return 0;
-        // tab terlihat tapi detakan terhenti (laptop tidur dll, tanpa event blur): buang celahnya
-        if (s.jalan && !s.pergi) {
-          s = { ...s, mulaiMs: s.mulaiMs + Math.max(0, Math.min(gap - 1000, now - s.mulaiMs)) };
-          simpan(s);
-        }
-      }
+      const s = baca();
       const tercatat = s.tercatat || 0, dt = Math.floor((lewat(s) - tercatat) / 1000);
       if (dt > 0) simpan({ ...s, tercatat: tercatat + dt * 1000 });
       return Math.max(0, dt);
