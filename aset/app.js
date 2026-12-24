@@ -363,7 +363,11 @@ function tampilKalender(uid) {
     total += detik;
     const kelas = (t === tHariIni ? " hari-ini" : "") + (detik >= 60 ? " ada" : "");
     const isi = detik >= 60 || t === tHariIni ? formatMenit(detik) : "";
-    sel += `<span class="kal-sel${kelas}"${t === tHariIni ? ' aria-current="date"' : ""}><b>${d}</b><small>${isi}</small></span>`;
+    const atribut = (t === tHariIni ? ' aria-current="date"' : "");
+    // hari yang sudah lewat / hari ini bisa diketuk untuk koreksi; hari depan tidak
+    sel += t <= tHariIni
+      ? `<button type="button" class="kal-sel${kelas}"${atribut} data-tgl="${t}" aria-label="Koreksi waktu belajar tanggal ${d}"><b>${d}</b><small>${isi}</small></button>`
+      : `<span class="kal-sel${kelas}"${atribut}><b>${d}</b><small>${isi}</small></span>`;
   }
   const namaBulan = bulanKal.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
   kotak.innerHTML = `
@@ -382,10 +386,77 @@ function tampilKalender(uid) {
       </div>`;
     })()}
     <div class="kal-grid">${["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((h) => `<span class="kal-hari">${h}</span>`).join("")}${sel}</div>`;
+  kotak.querySelector(".kal-grid").onclick = (ev) => {
+    const t = ev.target.closest("[data-tgl]")?.dataset.tgl;
+    if (t) bukaKoreksi(uid, t);
+  };
   kotak.querySelectorAll("[data-geser]").forEach((b) => (b.onclick = () => {
     bulanKal = new Date(th, bl + Number(b.dataset.geser), 1);
     tampilKalender(uid);
   }));
+}
+
+/* ---------------- koreksi waktu belajar (ketuk tanggal di kalender) ---------------- */
+// Mengisi total menit satu hari langsung ke tabel waktu_belajar (RLS: hanya baris sendiri).
+let dialogKoreksi = null;
+function bukaKoreksi(uid, tgl) {
+  if (!dialogKoreksi) {
+    dialogKoreksi = document.createElement("dialog");
+    dialogKoreksi.className = "koreksi";
+    dialogKoreksi.setAttribute("aria-label", "Koreksi waktu belajar");
+    dialogKoreksi.innerHTML = `
+      <form method="dialog" class="kr-form">
+        <div class="sw-kepala"><b>Koreksi waktu belajar</b><button type="button" class="sw-tutup" aria-label="Tutup">×</button></div>
+        <p class="kr-tgl"></p>
+        <label for="kr-menit">Total menit hari ini</label>
+        <input type="number" id="kr-menit" inputmode="numeric" min="0" max="1440" step="1" required>
+        <p class="kecil kr-ket"></p>
+        <p class="kecil kr-pesan" role="status"></p>
+        <div class="sw-aksi">
+          <button type="button" class="tombol garis kr-batal">Batal</button>
+          <button type="submit" class="tombol kr-simpan">Simpan</button>
+        </div>
+      </form>`;
+    document.body.appendChild(dialogKoreksi);
+    dialogKoreksi.querySelector(".sw-tutup").onclick = () => dialogKoreksi.close();
+    dialogKoreksi.querySelector(".kr-batal").onclick = () => dialogKoreksi.close();
+    dialogKoreksi.addEventListener("click", (ev) => { if (ev.target === dialogKoreksi) dialogKoreksi.close(); });
+  }
+  const d = dialogKoreksi, form = d.querySelector("form"), pesan = d.querySelector(".kr-pesan");
+  const w = bacaWaktu(uid), menit = Math.floor((w[tgl] || 0) / 60);
+  const [th, bl, hr] = tgl.split("-").map(Number);
+  d.querySelector(".kr-tgl").textContent = new Date(th, bl - 1, hr).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  d.querySelector(".kr-ket").textContent = `Sekarang tercatat ${formatJamMenit(menit * 60)}. Angka yang kamu isi menggantikan total hari ini.`;
+  d.querySelector("#kr-menit").value = menit;
+  pesan.textContent = "";
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const baru = Math.round(Number(d.querySelector("#kr-menit").value));
+    if (!Number.isFinite(baru) || baru < 0 || baru > 1440) { pesan.textContent = "Isi 0 sampai 1440 menit."; return; }
+    const tombol = d.querySelector(".kr-simpan");
+    tombol.disabled = true;
+    pesan.textContent = "Menyimpan...";
+    try {
+      await kirimWaktu(uid); // kirim dulu detik yang masih di antrean supaya tidak menimpa
+      const { error } = await db.from("waktu_belajar").upsert({ user_id: uid, tgl, detik: baru * 60 }, { onConflict: "user_id,tgl" });
+      if (error) throw error;
+      // antrean tanggal ini sudah termasuk di angka yang dikoreksi
+      const antre = bacaJson(kunciAntre(uid));
+      delete antre[tgl];
+      localStorage.setItem(kunciAntre(uid), JSON.stringify(antre));
+      const lokal = bacaWaktu(uid);
+      lokal[tgl] = baru * 60;
+      localStorage.setItem(kunciWaktu(uid), JSON.stringify(lokal));
+      d.close();
+      tampilKalender(uid);
+    } catch (e) {
+      pesan.textContent = "Gagal menyimpan: " + (e.message || e);
+    } finally {
+      tombol.disabled = false;
+    }
+  };
+  d.showModal();
+  d.querySelector("#kr-menit").select();
 }
 
 /* ---------------- soal buatan sendiri (tabel soal_saya, db/soal-saya.sql) ---------------- */
