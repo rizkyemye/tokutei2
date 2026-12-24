@@ -341,6 +341,9 @@ select.pilihan::before { content: none; }
 .kal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .kal-hari { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; padding: 2px 0; }
 .kal-sel { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 2px; border-radius: var(--r-xs); background: var(--surface-2); text-align: center; }
+button.kal-sel { -webkit-appearance: none; appearance: none; width: 100%; border: 0; font: inherit; color: inherit; cursor: pointer; }
+button.kal-sel:hover { filter: brightness(.97); }
+button.kal-sel:focus-visible { outline: 3px solid rgba(79, 70, 229, .45); outline-offset: -1px; }
 .kal-sel.kosong { background: none; }
 .kal-sel b { font-size: 13px; font-weight: 700; color: var(--ink-2); }
 .kal-sel small { font-size: 10px; line-height: 1.25; color: var(--muted); }
@@ -371,7 +374,7 @@ select.pilihan::before { content: none; }
 .baris label { font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .petunjuk { font-size: 12px; font-weight: 600; color: var(--muted); }
 
-input[type="text"], input[type="email"], input[type="password"], select {
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
   width: 100%; min-height: 52px; padding: 12px 16px; margin: 6px 0 16px;
   font: inherit; font-size: 16px; color: var(--ink); background: var(--surface-2);
   border: 2px solid var(--rule); border-radius: var(--r-sm);
@@ -606,3 +609,15 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .isian-form input[type="text"] { margin: 0; min-height: 52px; font-family: var(--jp); font-size: 18px; }
 .isian-form input.benar { border-color: var(--ok-solid); background: var(--ok-soft); }
 .isian-form input.salah { border-color: var(--bad); background: var(--bad-soft); }
+
+/* koreksi waktu belajar (dialog dari kalender) */
+.koreksi {
+  width: min(380px, calc(100vw - 24px)); padding: 18px 18px 20px; border: 0; border-radius: 24px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px rgba(17, 24, 39, .25);
+}
+.koreksi::backdrop { background: rgba(17, 24, 39, .45); backdrop-filter: blur(2px); }
+.kr-form label { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.kr-form input[type="number"] { width: 100%; margin: 6px 0 8px; min-height: 52px; font: inherit; font-size: 22px; font-weight: 700; text-align: center; }
+.kr-tgl { margin: 6px 0 0; font-weight: 600; text-transform: capitalize; }
+.kr-pesan { min-height: 1.2em; color: var(--bad); }
+.kr-form .sw-aksi { margin-top: 12px; }
