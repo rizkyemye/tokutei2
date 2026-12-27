@@ -582,8 +582,8 @@ async function halamanBeranda() {
         <span class="ket">progres belum terbaca — buka program untuk mulai</span></span>
       <span class="panah">→</span></a>`;
   } else if (!sisaHari) {
-    kotak.innerHTML = `<div class="peti" style="border-color:#0e7a4f;background:#e2f5ea">
-      <p class="kecil" style="margin:0 0 4px;color:#0e7a4f;font-weight:800">✓ Selesai semua</p>
+    kotak.innerHTML = `<div class="peti" style="border-color:var(--ok-solid);background:var(--ok-soft)">
+      <p class="kecil" style="margin:0 0 4px;color:var(--ok);font-weight:800">✓ Selesai semua</p>
       <p style="margin:0">${hariTotal} hari program sudah tuntas. Ulangi kapan saja lewat Belajar ${hariTotal} hari.</p>
     </div>`;
   } else {
@@ -1620,21 +1620,49 @@ async function halamanTryout() {
 
   let i = 0, benar = 0, salah = 0, sisaDetik = TRY_MENIT * 60;
   const jawaban = new Array(soal.length).fill(null);
-  const tanda = new Set();          // soal yang di-Mark untuk dicek lagi
+  const tanda = new Set();          // soal berbendera, untuk ditinjau nanti
   const catatan = [];
-  let waktuId = null, mode = "soal", filterReview = "semua";
+  let waktuId = null, usai = false;
   const HURUF = ["A", "B", "C", "D", "E", "F"];
+  // dua bagian seperti sistem aslinya; bagian yang sudah selesai tidak bisa dibuka lagi
+  const bagian = [
+    { nama: "学科", awal: 0, akhir: batasKasus },
+    { nama: "実技", awal: batasKasus, akhir: soal.length },
+  ].filter((b) => b.akhir > b.awal);
+  let bg = 0;
 
-  // gaya CBT: pilihan = radio, tidak ada warna benar/salah selama ujian
+  const BENDERA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2h2v1h12l-3 5 3 5H7v9H5z"/></svg>';
+  const segarkanNomor = () => {
+    const { awal } = bagian[bg];
+    el("pm-nomor").querySelectorAll(".pm-no").forEach((b, n) => {
+      const k = awal + n, dijawab = jawaban[k] != null, bendera = tanda.has(k);
+      b.className = "pm-no" + (k === i ? " kini" : "") + (dijawab ? " sudah" : "") + (bendera ? " tanda" : "");
+      b.innerHTML = `<i>${n + 1}</i>${bendera ? BENDERA : ""}`;
+      b.setAttribute("aria-label", `Soal ${n + 1}, ${dijawab ? "dijawab" : "belum dijawab"}${bendera ? ", ditinjau nanti" : ""}`);
+      if (k === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    });
+    el("t-mark").setAttribute("aria-pressed", String(tanda.has(i)));
+  };
+
+  const bukaBagian = (n) => {
+    bg = n;
+    const { nama, awal, akhir } = bagian[n];
+    i = awal;
+    el("t-bab").textContent = `Section: ${n + 1} (${nama})`;
+    el("pm-bagian").innerHTML = bagian.map((_, k) =>
+      `<li class="${k < n ? "lewat" : k === n ? "kini" : ""}"${k === n ? ' aria-current="step"' : ""}>${k + 1}<span></span></li>`).join("");
+    const kolom = el("pm-nomor");
+    kolom.innerHTML = Array.from({ length: akhir - awal }, () => '<button type="button" class="pm-no"></button>').join("");
+    kolom.querySelectorAll(".pm-no").forEach((b, k) => (b.onclick = () => { i = awal + k; tampilSoal(); }));
+    tampilSoal();
+  };
+
+  // pilihan = radio, tidak ada warna benar/salah selama ujian
   const tampilSoal = () => {
-    mode = "soal";
-    el("pm-soal-area").hidden = false;
-    el("pm-review").hidden = true;
+    const { awal, akhir } = bagian[bg];
     const s = soal[i];
-    el("t-nomor").textContent = `${i + 1} of ${soal.length}`;
-    el("t-bab").textContent = i < batasKasus ? "学科 · teori" : "実技 · studi kasus";
+    el("t-nomor").textContent = `Page: ${i - awal + 1} / ${akhir - awal}`;
     el("t-soal").textContent = s.pertanyaan || "";
-    el("t-mark").checked = tanda.has(i);
     const g = el("t-gambar");
     if (s.gambar) { g.src = s.gambar; g.hidden = false; } else { g.hidden = true; g.removeAttribute("src"); }
 
@@ -1645,37 +1673,32 @@ async function halamanTryout() {
       `<label class="pm-pilih${jawaban[i] === j ? " dipilih" : ""}">
         <input type="radio" name="pm-jawab" value="${j}" ${jawaban[i] === j ? "checked" : ""}>
         <span class="pm-huruf">${HURUF[j] || j + 1}</span>
-        ${pakaiGambar ? `<img src="${p}" alt="" class="pm-gbr">` : `<span class="pm-teks">${p}</span>`}
+        <span class="pm-teks">${pakaiGambar ? `<img src="${p}" alt="gambar ${HURUF[j] || j + 1}" class="pm-gbr">` : p}</span>
       </label>`).join("");
     ops.querySelectorAll("input").forEach((r) => {
       r.onchange = () => {
         jawaban[i] = Number(r.value);
         ops.querySelectorAll(".pm-pilih").forEach((x) => x.classList.remove("dipilih"));
         r.closest(".pm-pilih").classList.add("dipilih");
+        segarkanNomor();
       };
     });
-    el("t-prev").disabled = i === 0;
-    el("t-lanjut").disabled = i === soal.length - 1;
-  };
-
-  const tampilReview = () => {
-    mode = "review";
-    el("pm-soal-area").hidden = true;
-    el("pm-review").hidden = false;
-    const status = (k) => (tanda.has(k) ? "tanda" : jawaban[k] == null ? "belum" : "sudah");
-    const lihat = soal.map((_, k) => k).filter((k) =>
-      filterReview === "semua" || (filterReview === "belum" && jawaban[k] == null) || (filterReview === "tanda" && tanda.has(k)));
-    el("pm-grid").innerHTML = lihat.map((k) =>
-      `<button class="pm-no ${status(k)}" data-k="${k}">${k + 1}<small>${status(k) === "tanda" ? "⚑" : jawaban[k] == null ? "·" : "✓"}</small></button>`).join("")
-      || '<p class="kecil">Tidak ada soal di filter ini.</p>';
-    el("pm-grid").querySelectorAll(".pm-no").forEach((b) => (b.onclick = () => { i = Number(b.dataset.k); tampilSoal(); }));
-    const belum = jawaban.filter((x) => x == null).length;
-    el("pm-ringkas").textContent = `Dijawab ${soal.length - belum} · Belum dijawab ${belum} · Ditandai ${tanda.size} · ✓ dijawab  ⚑ ditandai  · belum`;
-    document.querySelectorAll("#pm-review [data-f]").forEach((b) => b.classList.toggle("aktif", b.dataset.f === filterReview));
+    el("t-prev").disabled = i === awal;
+    el("t-lanjut").disabled = i === akhir - 1;
+    segarkanNomor();
+    el("pm-isi").scrollTop = 0;
+    // nomor yang aktif selalu kelihatan di kolom kiri
+    const kolom = el("pm-nomor"), kini = kolom.querySelector(".kini");
+    kolom.scrollTop = kini.offsetTop - kolom.clientHeight / 2 + kini.offsetHeight / 2;
   };
 
   const selesai = async (habis = false) => {
+    if (usai) return;
+    usai = true;
     clearInterval(waktuId);
+    el("pm-modal").hidden = true;
+    el("pm-kalk").hidden = true;
+    el("pm-bantu").hidden = true;
     soal.forEach((s, k) => {
       const tepat = jawaban[k] === s.jawaban;
       if (tepat) benar++; else salah++;
@@ -1683,13 +1706,17 @@ async function halamanTryout() {
         jawab: jawaban[k] == null ? "" : teksOpsi(s, jawaban[k]), kunci: teksOpsi(s, s.jawaban) });
     });
     el("layar-ujian").hidden = true;
-    el("layar-hasil").hidden = false;
+    el("layar-feedback").hidden = false;
     const benarTeori = soal.slice(0, batasKasus).filter((s, k) => jawaban[k] === s.jawaban).length;
     const benarKasus = soal.slice(batasKasus).filter((s, k) => jawaban[k + batasKasus] === s.jawaban).length;
     const pctTeori = batasKasus ? Math.round((benarTeori / batasKasus) * 100) : 0;
     const pctKasus = kasus.length ? Math.round((benarKasus / kasus.length) * 100) : 0;
     const lulus = pctTeori >= TRY_LULUS * 100 && pctKasus >= TRY_LULUS * 100;
     const skor = Math.round((benar / soal.length) * 100);
+    el("f-pesan").textContent = (habis ? "Time is up. " : "You have completed this test. ") +
+      (lulus ? "Well done. You have passed." : "You have not passed.");
+    el("f-grade").textContent = lulus ? "Pass" : "Fail";
+    el("f-keluar").focus();
     el("h-judul").textContent = (habis ? "Waktu habis · " : "") + (lulus ? "LULUS" : "BELUM LULUS");
     el("h-benar").textContent = benar;
     el("h-salah").textContent = salah;
@@ -1711,18 +1738,19 @@ async function halamanTryout() {
     el("layar-ujian").hidden = false;
     document.body.classList.add("pm-aktif");
     window.scrollTo(0, 0);
-    tampilSoal();
+    bukaBagian(0);
     // hitung dari jam dinding, bukan sisaDetik--: setInterval melambat saat tab di background
     const akhirMs = Date.now() + sisaDetik * 1000;
     const detak = () => {
       sisaDetik = Math.max(0, Math.ceil((akhirMs - Date.now()) / 1000));
-      const m = String(Math.floor(sisaDetik / 60)).padStart(2, "0");
+      const jam = String(Math.floor(sisaDetik / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sisaDetik % 3600) / 60)).padStart(2, "0");
       const d = String(sisaDetik % 60).padStart(2, "0");
       const t = el("t-timer");
-      t.textContent = `${m}:${d}`;
+      t.textContent = `${jam}:${m}:${d}`;
       t.classList.toggle("pet", sisaDetik <= 300);
       t.classList.toggle("kritis", sisaDetik <= 60);
-      if (sisaDetik <= 0) { el("pm-modal").hidden = true; document.body.classList.remove("pm-aktif"); selesai(true); }
+      if (sisaDetik <= 0) selesai(true);
     };
     detak();
     waktuId = setInterval(detak, 1000);
@@ -1734,20 +1762,64 @@ async function halamanTryout() {
   else el("mulai").disabled = false;
   el("mulai").onclick = mulaiUjian;
 
-  el("t-prev").onclick = () => { if (i > 0) { i--; tampilSoal(); } };
-  el("t-lanjut").onclick = () => { if (i < soal.length - 1) { i++; tampilSoal(); } };
-  el("t-mark").onchange = (e) => { if (e.target.checked) tanda.add(i); else tanda.delete(i); };
-  el("t-review").onclick = () => (mode === "review" ? tampilSoal() : tampilReview());
-  document.querySelectorAll("#pm-review [data-f]").forEach((b) => (b.onclick = () => { filterReview = b.dataset.f; tampilReview(); }));
+  el("t-prev").onclick = () => { if (i > bagian[bg].awal) { i--; tampilSoal(); } };
+  el("t-lanjut").onclick = () => { if (i < bagian[bg].akhir - 1) { i++; tampilSoal(); } };
+  el("t-mark").onclick = () => { if (!tanda.delete(i)) tanda.add(i); segarkanNomor(); };
 
-  // End Exam: selalu minta konfirmasi
-  el("t-akhir").onclick = () => {
-    const belum = jawaban.filter((x) => x == null).length;
-    el("pm-modal-teks").innerHTML = `Belum dijawab: <b>${belum}</b> · Ditandai: <b>${tanda.size}</b>.<br>Yakin mau mengakhiri ujian? Setelah ini jawaban tidak bisa diubah.`;
-    el("pm-modal").hidden = false;
+  // roda gigi: ukuran huruf soal (biasa -> besar -> paling besar)
+  let ukuran = 0;
+  el("t-atur").onclick = () => {
+    ukuran = (ukuran + 1) % 3;
+    el("layar-ujian").style.setProperty("--pm-huruf", ["18px", "21px", "25px"][ukuran]);
   };
-  el("pm-batal").onclick = () => (el("pm-modal").hidden = true);
-  el("pm-ya").onclick = () => { el("pm-modal").hidden = true; document.body.classList.remove("pm-aktif"); selesai(false); };
+
+  // tanda tanya: arti warna nomor soal (salinan legenda dari layar petunjuk)
+  el("pm-bantu-isi").append(document.querySelector(".pm-legenda-judul").cloneNode(true), document.querySelector(".pm-legenda").cloneNode(true));
+  el("t-bantu").onclick = () => { el("pm-bantu").hidden = false; el("pm-bantu-tutup").focus(); };
+  el("pm-bantu-tutup").onclick = () => { el("pm-bantu").hidden = true; el("t-bantu").focus(); };
+
+  // Finish Section: dua kali konfirmasi, setelah itu bagian ini terkunci
+  const tanyaModal = (teks, arti, ya, batal, lanjut) => {
+    el("pm-modal-teks").textContent = teks;
+    el("pm-modal-arti").textContent = arti;
+    el("pm-ya").textContent = ya;
+    el("pm-batal").textContent = batal;
+    el("pm-ya").onclick = lanjut;
+    el("pm-modal").hidden = false;
+    el("pm-batal").focus();
+  };
+  const tutupModal = () => { el("pm-modal").hidden = true; el("t-akhir").focus(); };
+  el("pm-batal").onclick = tutupModal;
+  el("pm-modal").onkeydown = (e) => {
+    if (e.key === "Escape") tutupModal();
+    if (e.key === "Tab") { // fokus tetap di dalam dialog
+      e.preventDefault();
+      el(document.activeElement === el("pm-ya") ? "pm-batal" : "pm-ya").focus();
+    }
+  };
+  el("t-akhir").onclick = () => {
+    const { awal, akhir } = bagian[bg];
+    const belum = jawaban.slice(awal, akhir).filter((x) => x == null).length;
+    const bendera = [...tanda].filter((k) => k >= awal && k < akhir).length;
+    tanyaModal(
+      "If you choose Finish Section, you will not be able to return to this section. Are you sure you want to finish this section?",
+      `Yakin selesai? Bagian ini tidak bisa dibuka lagi. Belum dijawab: ${belum}. Ditinjau nanti: ${bendera}.`,
+      "✔ Yes, I want to finish this section.", "✕ No, I want to return to this section.",
+      () => tanyaModal(
+        "If you choose Finish Section, your answers will be submitted and you will not be able to return to this section.",
+        "Jawaban bagian ini akan dikirim.",
+        "✔ Finish Section", "✕ Cancel",
+        () => {
+          if (bg < bagian.length - 1) { tutupModal(); bukaBagian(bg + 1); }
+          else selesai(false);
+        }));
+  };
+  el("f-keluar").onclick = () => {
+    el("layar-feedback").hidden = true;
+    el("layar-hasil").hidden = false;
+    document.body.classList.remove("pm-aktif");
+    window.scrollTo(0, 0);
+  };
 
   // kalkulator layar sederhana
   let ekspr = "";
