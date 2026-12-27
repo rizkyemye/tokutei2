@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Latihan — 特定技能2号</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261224d">
+<link rel="stylesheet" href="aset/desain.css?v=20261227a">
 </head>
 <body data-page="latihan">
 <header class="atas">
@@ -57,16 +57,19 @@
       <div id="k-sumber"></div>
     </div>
     <button class="tombol penuh" id="k-lanjut-soal" hidden style="margin-top:14px">Soal berikutnya →</button>
-    <div id="k-hasil" class="peti" hidden>
-      <p class="skor-besar" id="k-skor"></p>
-        <p class="kecil" id="k-ringkas"></p>
-      <div class="rincian" id="k-rincian"></div>
-      <a class="tombol penuh" href="hari.html" id="k-lanjut" style="margin-top:10px">Kembali ke hari</a>
-    </div>
     <p class="kecil" id="k-antre"></p>
   </div>
+
+  <!-- hasil: harus DI LUAR #kuis, karena #kuis disembunyikan saat soal habis (dulu hasilnya ikut hilang) -->
+  <div id="k-hasil" class="peti" hidden>
+    <p class="kecil" style="margin:0">Skor kamu</p>
+    <p class="skor-besar" id="k-skor"></p>
+    <p class="kecil" id="k-ringkas"></p>
+    <div class="rincian" id="k-rincian"></div>
+    <a class="tombol penuh" href="hari.html" id="k-lanjut" style="margin-top:10px">Kembali ke hari</a>
+  </div>
 </div>
-<script src="aset/konfig.js?v=20261224d"></script>
-<script type="module" src="aset/app.js?v=20261224d"></script>
+<script src="aset/konfig.js?v=20261227a"></script>
+<script type="module" src="aset/app.js?v=20261227a"></script>
 </body>
 </html>
