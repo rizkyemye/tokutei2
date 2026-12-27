@@ -739,7 +739,7 @@ async function halamanKuis() {
   }
 
   const data = (semuaSoal.length > 10
-    ? semuaSoal.slice().sort(() => Math.random() - 0.5).slice(0, 10)
+    ? acakArr(semuaSoal).slice(0, 10)
     : semuaSoal
   ).map((x) => (saya ? x : kocokOpsi(x))); // soal buatan sendiri: urutan pilihan sesuai yang kamu tulis
 
@@ -1281,58 +1281,39 @@ async function sesiSoal(n, jenis, kata) {
   el("judul-sesi").textContent = judul;
   el("info-sesi").textContent = jenis === "malam"
     ? "40 soal · 30 materi hari ini + 10 ulangan kemarin"
-    : "15 soal ujian · semua dari bank 宿泊分野";
+    : "15 soal acak · gabungan bank 1号 + 2号";
   el("kuis").hidden = false;
   el("k-lanjut-soal").hidden = false;
 
-  // level hari ini -> bank soal
+  // bank soal: 1号 dan 2号 digabung jadi satu (level kosakata hari ini tidak lagi menentukan soalnya).
+  // Hari piktogram tetap memakai bank piktogram sendiri.
   const lv = kata.length ? kata[0].level : "2号";
   let q = db.from("soal").select("*");
   if (lv === "picto") q = q.eq("sumber_pdf", "picto");
-  else if (lv === "2号") q = q.eq("kategori", "宿泊分野");
-  else q = q.eq("kategori", "宿泊分野（1号）");
+  else q = q.in("kategori", ["宿泊分野", "宿泊分野（1号）"]);
   const { data: bank, error } = await q.order("urutan");
   if (error) { el("kabar") && kabar("Gagal memuat soal: " + error.message); return; }
   if (!bank.length) { el("kabar") && kabar("Belum ada soal untuk level ini."); return; }
 
-  let isiBank = bank.slice();
-  if (jenis === "malam" && isiBank.length < 40) {
-    // bank kecil (mis. 制度/1号 38) -> tambah soal level lain biar tetap 40
-    const lain = lv === "2号" ? "宿泊分野（1号）" : "宿泊分野";
-    const { data } = await db.from("soal").select("*").eq("kategori", lain).order("urutan");
-    isiBank = isiBank.concat(data || []);
+  // acak tiap sesi dibuka. Soal yang sudah dikerjakan di sesi lain hari ini dilewati (kalau bank masih cukup).
+  const ses0 = (await db.auth.getSession()).data.session;
+  let sudahHariIni = new Set();
+  if (ses0) {
+    const { data: rw } = await db.from("riwayat").select("soal_id").eq("user_id", ses0.user.id).eq("hari", n);
+    sudahHariIni = new Set((rw || []).map((r) => r.soal_id));
   }
-
-  const potong = (mulai, jml) => {
-    const out = [];
-    for (let i = 0; i < jml && i < isiBank.length; i++) out.push(isiBank[(mulai + i) % isiBank.length]);
-    return out;
-  };
-  // ambil n soal berbeda, lewati yang sudah dipakai
-  const ambil = (jml, mulai, larang = new Set()) => {
-    const out = [];
-    const pakai = new Set(larang);
-    for (let k = 0; k < isiBank.length * 2 && out.length < jml; k++) {
-      const s = isiBank[(mulai + k) % isiBank.length];
-      if (pakai.has(s.id)) continue;
-      pakai.add(s.id);
-      out.push(s);
-    }
-    return out;
-  };
+  const acakBank = acakArr(bank);
+  const pool = acakBank.filter((x) => !sudahHariIni.has(x.id)).length >= 60
+    ? acakBank.filter((x) => !sudahHariIni.has(x.id)) : acakBank;
+  // ambil jml soal berbeda dari pool acak, lewati yang dilarang
+  const ambil = (jml, larang = new Set()) => pool.filter((x) => !larang.has(x.id)).slice(0, jml);
 
   let daftar = [];
   const nomorPagi = Number(String(jenis).replace("pagi", "")) || 0;
-  if (jenis === "siang" || nomorPagi) {
-    // pagi 1-3 dan siang: 15 soal dari bank (gaya ujian TG2)
-    const geser = jenis === "siang" ? (n * 6) % isiBank.length
-                                    : (n * 9 + nomorPagi * 3) % isiBank.length;
-    daftar = potong(geser, 15).sort(() => Math.random() - 0.5);
-  }
+  if (jenis === "siang" || nomorPagi) daftar = ambil(15); // pagi 1-3 dan siang: 15 soal acak (gaya ujian TG2)
 
   if (jenis === "malam") {
     // 40 soal = 30 materi hari ini + 10 ulangan hari kemarin (3 pagi : 7 siang)
-    const ses0 = (await db.auth.getSession()).data.session;
     const ambilRiwayat = async (sesi) => {
       let q2 = db.from("riwayat").select("soal_id,benar").eq("user_id", ses0.user.id).eq("hari", n - 1);
       if (sesi) q2 = q2.eq("sesi", sesi);
@@ -1349,7 +1330,7 @@ async function sesiSoal(n, jenis, kata) {
     let idKemarin = [...idPagi, ...idSiang];
 
     if (idKemarin.length < 10) {
-      const tambah = ambil(10 - idKemarin.length, ((n - 1) * 7 + 30), new Set(idKemarin)).map((s) => s.id);
+      const tambah = ambil(10 - idKemarin.length, new Set(idKemarin)).map((s) => s.id);
       idKemarin = [...idKemarin, ...tambah];
     }
 
@@ -1361,7 +1342,7 @@ async function sesiSoal(n, jenis, kata) {
     }
 
     // 40 = 30 bank soal (gaya ujian) + 10 ulangan kemarin. Tanpa soal "cari arti" kosakata.
-    const dariBank = ambil(30, (n * 7) % isiBank.length, new Set(soalKemarin.map((s) => s.id)));
+    const dariBank = ambil(30, new Set(soalKemarin.map((s) => s.id)));
     daftar = [...dariBank, ...soalKemarin].sort(() => Math.random() - 0.5);
   }
   daftar = daftar.map(kocokOpsi);
@@ -1514,7 +1495,17 @@ function alokasiSeimbang(grup, total) {
   return dasar;
 }
 
-function acakArr(a) { return a.slice().sort(() => Math.random() - 0.5); }
+function acakArr(a) { // Fisher-Yates; sort(() => random - 0.5) itu bias
+  const x = a.slice();
+  for (let i = x.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [x[i], x[j]] = [x[j], x[i]];
+  }
+  return x;
+}
+
+// "1号 · 02 · 企画・広報" dan "02 · 企画・広報 (perencanaan & promosi)" = topik yang sama -> satu kelompok
+const kunciBab = (b) => String(b || "lain").replace(/^1号\s*·\s*/, "").replace(/\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim() || "lain";
 
 async function halamanTryout() {
   const sesi = await pastikanMasuk();
@@ -1532,7 +1523,7 @@ async function halamanTryout() {
   // teori: seimbang per bab
   const grup = {};
   teoriBank.forEach((s) => {
-    const k = (s.bab || "lain").replace(/\s+/g, " ").trim();
+    const k = kunciBab(s.bab);
     (grup[k] = grup[k] || []).push(s);
   });
   const kuota = alokasiSeimbang(grup, TRY_TEORI);
@@ -1552,7 +1543,7 @@ async function halamanTryout() {
   if (kon) {
     const hitung = {};
     soal.forEach((s) => {
-      const k = (s.bab || "lain").replace(/\s+/g, " ").trim();
+      const k = kunciBab(s.bab);
       hitung[k] = (hitung[k] || 0) + 1;
     });
     kon.innerHTML =
