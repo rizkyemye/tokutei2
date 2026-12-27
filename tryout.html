@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Try out — 特定技能2号</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261227f">
+<link rel="stylesheet" href="aset/desain.css?v=20261227g">
 </head>
 <body data-page="tryout">
 <header class="atas">
@@ -35,11 +35,20 @@
     <div class="peti pm-petunjuk" style="margin-top:12px">
       <p class="judul-bagian" style="margin:0 0 8px">Petunjuk (tampilan seperti ujian CBT / Prometric)</p>
       <ul>
-        <li>Pilih <b>satu</b> jawaban per soal. Selama ujian tidak ada tanda benar/salah.</li>
-        <li><b>Previous / Next</b> untuk pindah soal. Centang <b>Mark</b> untuk menandai soal yang mau dicek lagi.</li>
-        <li><b>Review</b> menampilkan daftar semua soal (dijawab / belum / ditandai) dan bisa langsung loncat ke soal.</li>
-        <li><b>Calculator</b> tersedia di layar, seperti di sistem ujian asli.</li>
-        <li>Waktu habis = ujian otomatis selesai. <b>End Exam</b> meminta konfirmasi dulu.</li>
+        <li>Klik <b>nomor soal</b> di kiri untuk pindah ke soal itu, atau pakai <b>Back</b> dan <b>Next</b> di kanan bawah.</li>
+        <li>Ikon <b>bendera</b> menandai soal untuk ditinjau nanti. Tandanya juga muncul di nomor soal.</li>
+        <li>Ujian dibagi dua bagian: 学科 lalu 実技. Tekan <b>Finish Section</b> kalau satu bagian selesai, lalu konfirmasi dua kali.</li>
+        <li>Bagian yang sudah selesai <b>tidak bisa dibuka lagi</b>.</li>
+        <li>Selama ujian tidak ada tanda benar atau salah. Waktu habis berarti ujian otomatis selesai.</li>
+      </ul>
+      <p class="pm-legenda-judul">Arti nomor soal</p>
+      <ul class="pm-legenda">
+        <li><span class="pm-no"><i>1</i></span>Belum dijawab</li>
+        <li><span class="pm-no sudah"><i>1</i></span>Dijawab</li>
+        <li><span class="pm-no kini"><i>1</i></span>Soal sekarang, belum dijawab</li>
+        <li><span class="pm-no kini sudah"><i>1</i></span>Soal sekarang, dijawab</li>
+        <li><span class="pm-no tanda"><i>1</i></span>Belum dijawab, ditinjau nanti</li>
+        <li><span class="pm-no sudah tanda"><i>1</i></span>Dijawab, ditinjau nanti</li>
       </ul>
       <label class="pm-setuju"><input type="checkbox" id="pm-setuju"> Saya sudah membaca petunjuk dan siap memulai.</label>
     </div>
@@ -47,51 +56,62 @@
     <p class="kecil" id="catatan-terakhir" style="margin-top:12px"></p>
   </section>
 
-  <!-- layar ujian (gaya CBT / Prometric) -->
+  <!-- layar ujian: susunan mengikuti sistem ujian Prometric (Specified Skilled Worker Tests) -->
   <section id="layar-ujian" class="pm" hidden>
     <div class="pm-head">
-      <div class="pm-judul"><b>特定技能2号 宿泊</b><span>Practice Exam · <span data-nama></span></span></div>
-      <div class="pm-info">
-        <span>Time Remaining <b id="t-timer" class="tryout-timer pm-timer" role="timer" aria-label="Sisa waktu">60:00</b></span>
-        <span>Question <b id="t-nomor">1 of 70</b></span>
-      </div>
+      <div class="pm-judul"><span id="t-nomor"></span><span id="t-bab"></span></div>
+      <div class="pm-waktu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 6v6H8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><span><span class="pm-waktu-label">Total Test Time Remaining</span><b id="t-timer" class="pm-timer" role="timer" aria-label="Sisa waktu">01:00:00</b></span></div>
+      <button id="t-akhir" class="pm-btn pm-kuning">Finish Section</button>
     </div>
-    <div class="pm-isi">
-      <div class="pm-mark"><label><input type="checkbox" id="t-mark"> <span>Mark</span></label><span class="pm-bab" id="t-bab"></span></div>
-      <div id="pm-soal-area">
+    <div class="pm-strip"><span>Test: 特定技能2号 宿泊</span><span>Candidate: <span data-nama></span></span></div>
+    <div class="pm-badan">
+      <ol id="pm-bagian" class="pm-bagian" aria-label="Bagian ujian"></ol>
+      <nav id="pm-nomor" class="pm-nomor" aria-label="Nomor soal"></nav>
+      <div class="pm-isi" id="pm-isi">
         <p class="pm-soal" id="t-soal"></p>
         <img id="t-gambar" class="gambar-soal" alt="" hidden>
-        <div id="t-opsi" class="pm-opsi"></div>
-      </div>
-      <div id="pm-review" hidden>
-        <p class="pm-soal" style="font-weight:800">Review</p>
-        <div class="pm-filter">
-          <button class="pm-btn" data-f="semua">All</button>
-          <button class="pm-btn" data-f="belum">Unanswered</button>
-          <button class="pm-btn" data-f="tanda">Marked</button>
-        </div>
-        <div id="pm-grid" class="pm-grid"></div>
-        <p class="kecil" id="pm-ringkas"></p>
+        <div id="t-opsi" class="pm-opsi" role="radiogroup" aria-labelledby="t-soal"></div>
       </div>
     </div>
     <div class="pm-foot">
-      <button id="t-prev" class="pm-btn">◀ Previous</button>
-      <button id="t-lanjut" class="pm-btn">Next ▶</button>
+      <button id="t-atur" class="pm-ikon" aria-label="Ukuran huruf" title="Ukuran huruf"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.500 11a7.6 7.6 0 0 0 0 2l-2.1 1.600 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.500a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+      <button id="t-kalk" class="pm-ikon" aria-label="Kalkulator" title="Kalkulator"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 4h6v4H2zm7 0h6v4H9zm7 0h6v4h-6zM2 10h6v4H2zm7 0h6v4H9zm7 0h6v4h-6zM2 16h6v4H2zm7 0h6v4H9zm7 0h6v4h-6z"/></svg></button>
+      <button id="t-bantu" class="pm-ikon" aria-label="Bantuan: arti nomor soal" title="Bantuan"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 14v2.5h2.600V16zM8 9.5h2.5c0-1 .6-1.6 1.5-1.6s1.5.5 1.5 1.3c0 .7-.4 1.1-1.2 1.7-1.2.9-1.6 1.6-1.6 3.1v.5h2.5c0-1.1.3-1.5 1.2-2.2 1-.8 1.7-1.7 1.7-3.2 0-2.1-1.6-3.5-4-3.5-2.5 0-4.1 1.5-4.1 3.900z"/></svg></button>
       <span class="pm-spasi"></span>
-      <button id="t-review" class="pm-btn">Review</button>
-      <button id="t-kalk" class="pm-btn">Calculator</button>
-      <button id="t-akhir" class="pm-btn pm-akhir">End Exam</button>
+      <button id="t-mark" class="pm-ikon pm-ijo" aria-pressed="false" aria-label="Tandai untuk ditinjau nanti" title="Tandai untuk ditinjau nanti"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2h2v1h12l-3 5 3 5H7v9H5z"/></svg></button>
+      <button id="t-prev" class="pm-btn pm-ijo"><span aria-hidden="true">‹</span> Back</button>
+      <button id="t-lanjut" class="pm-btn pm-ijo">Next <span aria-hidden="true">›</span></button>
     </div>
   </section>
 
-  <div id="pm-modal" class="pm-modal" hidden>
+  <!-- setelah bagian terakhir selesai / waktu habis -->
+  <section id="layar-feedback" class="pm" hidden>
+    <div class="pm-head">
+      <div class="pm-judul"><b>Test Feedback</b></div>
+      <button id="f-keluar" class="pm-btn pm-kuning">Exit Test</button>
+    </div>
+    <div class="pm-isi">
+      <p class="pm-kotak pm-pesan" id="f-pesan" role="status"></p>
+      <div class="pm-hasil"><p>Test Result</p><dl><dt>Grade:</dt><dd id="f-grade"></dd></dl></div>
+    </div>
+    <div class="pm-foot"></div>
+  </section>
+
+  <div id="pm-modal" class="pm-modal" role="dialog" aria-modal="true" aria-labelledby="pm-modal-teks" hidden>
     <div class="pm-dialog">
-      <p class="pm-soal" style="font-weight:800;margin-top:0">End Exam</p>
       <p id="pm-modal-teks"></p>
+      <p id="pm-modal-arti" class="pm-arti"></p>
       <div class="pm-modal-aksi">
-        <button id="pm-batal" class="pm-btn">No, kembali</button>
-        <button id="pm-ya" class="pm-btn pm-akhir">Yes, End Exam</button>
+        <button id="pm-ya" class="pm-btn pm-pilihan-ya"></button>
+        <button id="pm-batal" class="pm-btn"></button>
       </div>
+    </div>
+  </div>
+
+  <div id="pm-bantu" class="pm-modal" role="dialog" aria-modal="true" aria-label="Arti nomor soal" hidden>
+    <div class="pm-dialog">
+      <div id="pm-bantu-isi"></div>
+      <div class="pm-modal-aksi"><button id="pm-bantu-tutup" class="pm-btn">Close</button></div>
     </div>
   </div>
 
@@ -125,7 +145,7 @@
   </section>
 </div>
 
-<script src="aset/konfig.js?v=20261227f"></script>
-<script type="module" src="aset/app.js?v=20261227f"></script>
+<script src="aset/konfig.js?v=20261227g"></script>
+<script type="module" src="aset/app.js?v=20261227g"></script>
 </body>
 </html>

@@ -7,3 +7,5 @@ Supabase project: TG2 (org Emye Org)
 - Kalender waktu belajar (beranda): tabel `waktu_belajar` + fungsi `tambah_waktu` di db/waktu-belajar.sql (idempoten).
 - Perubahan halaman wajib naikkan cache-bust `?v=` di semua .html.
 - Flashcard dan sesi "チェック materi" sudah dihapus (2026-11-07).
+- Tema: "Matcha" (teal + kuning, M PLUS Rounded 1c), token warna di `:root` aset/desain.css.
+- Layar ujian try out (`.pm*`) punya gaya sendiri: meniru sistem Prometric asli (nomor soal di kiri, bendera, Finish Section 2x konfirmasi, Test Feedback). Jangan ikut diwarnai tema.
