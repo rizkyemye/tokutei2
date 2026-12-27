@@ -13,6 +13,7 @@ Dijalankan manual di **Supabase → SQL Editor** (tempel isi file → Run). Semu
 | `soal-kasus.sql` | 20 soal 実技・ケース |
 | `ojigi-semua.sql` | 24 soal おじぎ (teks + bergambar) |
 | `bahas-semua.sql` | arti soal (Indonesia) + kosakata 1号 & 2号 |
+| `bulan1.sql` | **Program Bulan 1**: 496 kosakata baru (hari 31–60) + progres boleh sampai hari 60 (sudah ikut di `jalankan-sekali.sql`) |
 | `senmon-yougo.sql` | 53 soal 専門用語 |
 | `soal-bulan-01.sql` | 34 soal Bulan 1 (lebih sulit) |
 | `picto-halaman.sql` | perbaiki halaman PDF soal piktogram (1–6) |
