@@ -588,7 +588,7 @@ async function halamanBeranda() {
     </div>`;
   } else {
     const TOT_SESI = hariTotal * SESI.length;
-    let selesaiSesi = 0, hariPenuh = 0;
+    let selesaiSesi = 0, hariPenuh = 0, rak = "";
     try {
       const { data: prog2 } = await db.from("progres").select("hari,sesi").eq("user_id", sesi.user.id);
       const ada = new Set((prog2 || []).map((p) => `${p.hari}-${p.sesi}`));
@@ -597,6 +597,11 @@ async function halamanBeranda() {
       for (let n = 1; n <= hariTotal; n++) {
         if (SESI.every((s) => ada.has(`${n}-${s}`))) hariPenuh = n; else break;
       }
+      // rak stempel: satu petak per hari (cap merah = 5 sesi selesai)
+      rak = Array.from({ length: hariTotal }, (_, k) => {
+        const h = k + 1, jml = SESI.filter((x) => ada.has(`${h}-${x}`)).length;
+        return `<i class="${jml === SESI.length ? "penuh" : jml ? "sebagian" : ""}${h === hari ? " kini" : ""}" title="${namaHari(h)}"></i>`;
+      }).join("");
     } catch (_) {}
     const pct = Math.round((selesaiSesi / TOT_SESI) * 100);
     const urut = SESI.indexOf(sesiBerikut) + 1;
@@ -610,6 +615,7 @@ async function halamanBeranda() {
         <p class="hero-ket">Sesi ${urut} dari ${SESI.length} hari ini · ${sisaHari} hari tersisa di program</p>
         <div class="hero-bar"><span style="width:${pct}%"></span></div>
         <p class="hero-angka"><b>${selesaiSesi}</b> / ${TOT_SESI} sesi selesai · ${pct}%</p>
+        ${rak ? `<div class="rak" role="img" aria-label="Stempel hari yang selesai">${rak}</div>` : ""}
         <a class="hero-aksi" href="latihan.html?n=${hari}&sesi=${sesiBerikut}">Mulai ${NAMA[sesiBerikut]}</a>
         <a class="hero-alt" href="belajar.html">lihat semua ${hariTotal} hari</a>
       </div>`;
@@ -1162,12 +1168,14 @@ async function halamanBelajar() {
   const hariBulan1 = hariMaks(b1) - HARI_DASAR;
   const nomorHari = [...Array.from({ length: total }, (_, i) => i + 1), ...Array.from({ length: hariBulan1 }, (_, i) => HARI_DASAR + i + 1)];
   const kartuHari = (n) => {
-    const m = prog[`${n}-materi`], p = prog[`${n}-pagi`];
-    const status = p ? "selesai" : m ? "materi" : "";
-    const tanda = p ? "✓" : m ? "◐" : n;
+    const m = prog[`${n}-materi`];
+    const jmlSesi = ["pagi1", "pagi2", "pagi3", "siang", "malam"].filter((x) => prog[`${n}-${x}`]).length;
+    const p = jmlSesi === 5 || prog[`${n}-pagi`];   // 5 sesi tuntas = cap 済
+    const status = p ? "selesai" : (jmlSesi || m) ? "materi" : "";
+    const tanda = p ? "✓" : (jmlSesi || m) ? "◐" : n;
     return `<a class="kartu-hari ${status}" href="hari.html?n=${n}">
       <span class="tanda">${tanda}</span>
-      <span class="ket">${n > HARI_DASAR ? "Jan · Hari " + (n - HARI_DASAR) : "Hari " + n}</span>
+      <span class="ket">${n > HARI_DASAR ? "Jan " + (n - HARI_DASAR) : "Hari " + n}</span>
       <span class="jml">${kataHari(semua, n, b1).length} kata</span>
     </a>`;
   };
