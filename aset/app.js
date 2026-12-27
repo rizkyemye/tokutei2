@@ -560,13 +560,14 @@ async function halamanBeranda() {
   const SESI = ["pagi1", "pagi2", "pagi3", "siang", "malam"];
   const NAMA = { pagi1: "Pagi 1", pagi2: "Pagi 2", pagi3: "Pagi 3", siang: "Sesi siang", malam: "Sesi malam" };
 
-  let hari = 1, sesiBerikut = "pagi1", sisaHari = 30, galat = null;
+  let hari = 1, sesiBerikut = "pagi1", sisaHari = 30, galat = null, hariTotal = 30;
   try {
+    hariTotal = hariMaks(await kataBulan1());
     const { data: prog, error } = await db.from("progres").select("hari,sesi").eq("user_id", sesi.user.id);
     if (error) throw error;
     const selesai = new Set((prog || []).map((p) => `${p.hari}-${p.sesi}`));
     sisaHari = 0;
-    for (let n = 1; n <= 30; n++) {
+    for (let n = 1; n <= hariTotal; n++) {
       const belum = SESI.filter((s) => !selesai.has(`${n}-${s}`));
       if (belum.length) { sisaHari++; if (sisaHari === 1) { hari = n; sesiBerikut = belum[0]; } }
     }
@@ -583,17 +584,17 @@ async function halamanBeranda() {
   } else if (!sisaHari) {
     kotak.innerHTML = `<div class="peti" style="border-color:#0e7a4f;background:#e2f5ea">
       <p class="kecil" style="margin:0 0 4px;color:#0e7a4f;font-weight:800">✓ Selesai semua</p>
-      <p style="margin:0">30 hari program sudah tuntas. Ulangi kapan saja lewat Belajar 30 hari.</p>
+      <p style="margin:0">${hariTotal} hari program sudah tuntas. Ulangi kapan saja lewat Belajar ${hariTotal} hari.</p>
     </div>`;
   } else {
-    const TOT_SESI = 30 * SESI.length;
+    const TOT_SESI = hariTotal * SESI.length;
     let selesaiSesi = 0, hariPenuh = 0;
     try {
       const { data: prog2 } = await db.from("progres").select("hari,sesi").eq("user_id", sesi.user.id);
       const ada = new Set((prog2 || []).map((p) => `${p.hari}-${p.sesi}`));
       selesaiSesi = SESI.reduce(
-        (n, s) => n + Array.from({ length: 30 }, (_, i) => ada.has(`${i + 1}-${s}`)).filter(Boolean).length, 0);
-      for (let n = 1; n <= 30; n++) {
+        (n, s) => n + Array.from({ length: hariTotal }, (_, i) => ada.has(`${i + 1}-${s}`)).filter(Boolean).length, 0);
+      for (let n = 1; n <= hariTotal; n++) {
         if (SESI.every((s) => ada.has(`${n}-${s}`))) hariPenuh = n; else break;
       }
     } catch (_) {}
@@ -605,12 +606,12 @@ async function halamanBeranda() {
           <p class="hero-label">Lanjutkan</p>
           <p class="hero-streak">${hariPenuh} hari tuntas berturut</p>
         </div>
-        <h2 class="hero-judul">Hari ${hari} · ${NAMA[sesiBerikut]}</h2>
+        <h2 class="hero-judul">${namaHari(hari)} · ${NAMA[sesiBerikut]}</h2>
         <p class="hero-ket">Sesi ${urut} dari ${SESI.length} hari ini · ${sisaHari} hari tersisa di program</p>
         <div class="hero-bar"><span style="width:${pct}%"></span></div>
         <p class="hero-angka"><b>${selesaiSesi}</b> / ${TOT_SESI} sesi selesai · ${pct}%</p>
         <a class="hero-aksi" href="latihan.html?n=${hari}&sesi=${sesiBerikut}">Mulai ${NAMA[sesiBerikut]}</a>
-        <a class="hero-alt" href="belajar.html">lihat semua 30 hari</a>
+        <a class="hero-alt" href="belajar.html">lihat semua ${hariTotal} hari</a>
       </div>`;
   }
 
@@ -1112,6 +1113,7 @@ async function semuaKata(denganPicto = false) {
       .select("id,kanji,kana,arti,grup,level,gambar,urutan")
       .order("id")
       .range(mulai, mulai + 999);
+    q = q.neq("level", "bulan1");                     // Bulan 1 punya daftar sendiri (kataBulan1)
     if (!denganPicto) q = q.neq("level", "picto");   // ピクトグラム punya tab sendiri
     const { data, error } = await q;
     if (error) return [];
@@ -1128,7 +1130,19 @@ async function semuaKata(denganPicto = false) {
 }
 
 
-const kataHari = (semua, n) => semua.slice((n - 1) * PER_HARI, n * PER_HARI);
+// Program: hari 1-30 = dasar (28 kata/hari). Hari 31-60 = Bulan 1 (kata level 'bulan1',
+// urutan = (hari Bulan 1)*100 + nomor, jumlah kata per hari mengikuti tema).
+const HARI_DASAR = 30;
+async function kataBulan1() {
+  const { data, error } = await db.from("kosakata")
+    .select("id,kanji,kana,arti,grup,level,gambar,urutan").eq("level", "bulan1").order("urutan").limit(1000);
+  return error ? [] : data || [];
+}
+const hariMaks = (b1) => (b1 && b1.length ? HARI_DASAR + Math.max(...b1.map((k) => Math.floor(k.urutan / 100))) : HARI_DASAR);
+const namaHari = (n) => (n > HARI_DASAR ? `Bulan 1 · Hari ${n - HARI_DASAR}` : `Hari ${n}`);
+const kataHari = (semua, n, b1 = []) => n > HARI_DASAR
+  ? b1.filter((k) => Math.floor(k.urutan / 100) === n - HARI_DASAR)
+  : semua.slice((n - 1) * PER_HARI, n * PER_HARI);
 
 async function progresSaya() {
   const { data } = await db.from("progres").select("hari,sesi,skor,total");
@@ -1141,20 +1155,29 @@ async function halamanBelajar() {
   const sesi = await pastikanMasuk();
   if (!sesi) return;
   const semua = await semuaKata();
+  const b1 = await kataBulan1();
   const total = Math.ceil(semua.length / PER_HARI);
   const prog = await progresSaya();
 
-  el("daftar-hari").innerHTML = Array.from({ length: total }, (_, i) => {
-    const n = i + 1;
+  const hariBulan1 = hariMaks(b1) - HARI_DASAR;
+  const nomorHari = [...Array.from({ length: total }, (_, i) => i + 1), ...Array.from({ length: hariBulan1 }, (_, i) => HARI_DASAR + i + 1)];
+  const kartuHari = (n) => {
     const m = prog[`${n}-materi`], p = prog[`${n}-pagi`];
     const status = p ? "selesai" : m ? "materi" : "";
     const tanda = p ? "✓" : m ? "◐" : n;
     return `<a class="kartu-hari ${status}" href="hari.html?n=${n}">
       <span class="tanda">${tanda}</span>
-      <span class="ket">Hari ${n}</span>
-      <span class="jml">${kataHari(semua, n).length} kata</span>
+      <span class="ket">${n > HARI_DASAR ? "B1 · Hari " + (n - HARI_DASAR) : "Hari " + n}</span>
+      <span class="jml">${kataHari(semua, n, b1).length} kata</span>
     </a>`;
-  }).join("");
+  };
+  el("daftar-hari").innerHTML =
+    `<p class="judul-bagian" style="grid-column:1/-1;margin:0">Dasar · hari 1–${total}</p>` +
+    nomorHari.filter((n) => n <= HARI_DASAR).map(kartuHari).join("") +
+    (hariBulan1
+      ? `<p class="judul-bagian" style="grid-column:1/-1;margin:14px 0 0">Bulan 1 · ${hariBulan1} hari lanjutan</p>` +
+        nomorHari.filter((n) => n > HARI_DASAR).map(kartuHari).join("")
+      : "");
   document.querySelectorAll("[data-progres]").forEach((n) => (n.textContent = Object.keys(prog).length));
 }
 
@@ -1163,11 +1186,12 @@ async function halamanHari() {
   if (!sesi) return;
   const n = Number(new URLSearchParams(location.search).get("n") || 1);
   const semua = await semuaKata();
-  const kata = kataHari(semua, n);
+  const b1 = n > HARI_DASAR ? await kataBulan1() : [];
+  const kata = kataHari(semua, n, b1);
   const prog = await progresSaya();
 
-  el("label-hari").textContent = `Hari ${n} / 30`;
-  el("judul-hari").textContent = `Hari ${n}`;
+  el("label-hari").textContent = n > HARI_DASAR ? `Bulan 1 · Hari ${n - HARI_DASAR} / ${hariMaks(await kataBulan1()) - HARI_DASAR}` : `Hari ${n} / 30`;
+  el("judul-hari").textContent = namaHari(n);
   el("info-hari").textContent = `${kata.length} kata · ${[...new Set(kata.map((k) => k.grup))].length} bagian`;
 
   const materiSelesai = true;
@@ -1258,8 +1282,8 @@ async function halamanLatihan() {
   const n = Number(params.get("n") || 1);
   const jenis = params.get("sesi") || "pagi1";
   const semua = await semuaKata();
-  const kata = kataHari(semua, n);
-  el("label-sesi").textContent = `Hari ${n}`;
+  const kata = kataHari(semua, n, n > HARI_DASAR ? await kataBulan1() : []);
+  el("label-sesi").textContent = namaHari(n);
 
   if (jenis === "materi") return sesiMateri(n, kata);
   return sesiSoal(n, jenis, kata);
@@ -1332,7 +1356,17 @@ async function sesiSoal(n, jenis, kata) {
     const { data: rw } = await db.from("riwayat").select("soal_id").eq("user_id", ses0.user.id).eq("hari", n);
     sudahHariIni = new Set((rw || []).map((r) => r.soal_id));
   }
-  const acakBank = acakArr(bank);
+  let acakBank = acakArr(bank);
+  if (n > HARI_DASAR) {
+    // Bulan 1: soal sulit (bab 難問, db/soal-bulan-01.sql) selang-seling dengan soal biasa, jadi sekitar separuhnya sulit
+    const sulit = acakBank.filter((x) => (x.bab || "").startsWith("難問"));
+    const biasa = acakBank.filter((x) => !(x.bab || "").startsWith("難問"));
+    acakBank = [];
+    for (let k = 0; k < Math.max(sulit.length, biasa.length); k++) {
+      if (sulit[k]) acakBank.push(sulit[k]);
+      if (biasa[k]) acakBank.push(biasa[k]);
+    }
+  }
   const pool = acakBank.filter((x) => !sudahHariIni.has(x.id)).length >= 60
     ? acakBank.filter((x) => !sudahHariIni.has(x.id)) : acakBank;
   // ambil jml soal berbeda dari pool acak, lewati yang dilarang
