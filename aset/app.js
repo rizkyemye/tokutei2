@@ -1089,7 +1089,7 @@ async function halamanReview() {
   if (!sesi) return;
   const { data, error } = await db
     .from("salah")
-    .select("id,soal_id,soal(pertanyaan,pilihan,jawaban,penjelasan,kategori,bab,sumber_pdf,halaman,kalimat,kalimat_ruby,kosakata)")
+    .select("id,soal_id,soal(*)")
     .order("dibuat", { ascending: false })
     .limit(50);
   if (error) return kabar("復習問題を読み込めませんでした：" + error.message);
@@ -1116,8 +1116,10 @@ async function halamanReview() {
     .map(
       (r) => `<div class="kartu-review">
         <p class="tanya">${r.soal.pertanyaan}</p>
+        ${r.soal.pertanyaan_id ? `<p class="bh-id" lang="id">${esc2(r.soal.pertanyaan_id)}</p>` : ""}
         <p class="jawab">正解：<b>${r.soal.pilihan[r.soal.jawaban]}</b></p>
         ${r.soal.penjelasan ? `<p class="jelas">${r.soal.penjelasan}</p>` : ""}
+        ${r.soal.penjelasan_id ? `<p class="bh-id" lang="id">${esc2(r.soal.penjelasan_id)}</p>` : ""}
         ${panelSumber(r.soal).replace('class="sumber" hidden','class="sumber"')}
         <button class="tombol garis" data-hapus="${r.id}" style="margin-top:10px;min-height:36px;padding:6px 12px;font-size:13px">理解した</button>
       </div>`
