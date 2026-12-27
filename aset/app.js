@@ -708,6 +708,20 @@ async function halamanKuis() {
   }
   el("judul-kuis").textContent = sumber === "picto" ? "Kuis ピクトグラム"
     : bab ? "Kuis bab" : "Kuis materi";
+  if (bab === "専門用語") { // istilah (daftar 専門用語 di PDF 1号 hal. 44 dan 2号 hal. 56)
+    el("label-kuis").textContent = "専門用語 · istilah";
+    el("judul-kuis").textContent = "Kuis 専門用語";
+  }
+  if (bab && bab.startsWith("難問")) {
+    el("label-kuis").textContent = "Bulan 1 · soal sulit";
+    el("judul-kuis").textContent = "Kuis Bulan 1 (lebih sulit)";
+  }
+  // ?salah=1 : kuis ulang dari soal yang pernah dijawab salah (tabel salah), bukan soal acak baru
+  const salahMode = params.has("salah");
+  if (salahMode) {
+    el("label-kuis").textContent = "Review salah";
+    el("judul-kuis").textContent = "Kuis soal yang salah";
+  }
 
   // ?saya=1 : soal buatan sendiri (tabel soal_saya, hanya milik user ini lewat RLS)
   const saya = params.has("saya");
@@ -721,13 +735,23 @@ async function halamanKuis() {
     qs = qs.eq("kategori", kat);
     el("judul-kuis").textContent = "Kuis soal saya · " + KATEGORI_SAYA[kat];
   }
-  let { data: semuaSoal, error } = await (saya ? qs : q);
+  const qSalah = db.from("salah").select("soal_id,soal(*)").order("dibuat", { ascending: false }).limit(100);
+  let { data: semuaSoal, error } = await (saya ? qs : salahMode ? qSalah : q);
   if (error) return kabar("Gagal memuat soal: " + error.message);
+  if (salahMode) {
+    const lihat = new Set(); // satu soal bisa salah berkali-kali: ambil sekali
+    semuaSoal = (semuaSoal || []).filter((r) => r.soal && !lihat.has(r.soal_id) && lihat.add(r.soal_id)).map((r) => r.soal);
+    if (!semuaSoal.length) return kabar("Belum ada soal yang salah. Bagus.", "ok");
+  }
   if (saya) {
     if (!semuaSoal.length) return kabar("Belum ada soal buatan sendiri. Tambah dulu di beranda.");
     semuaSoal = semuaSoal.map((s) => ({ ...s, kategori: KATEGORI_SAYA[s.kategori] || "Soal saya" }));
   }
 
+  if (bab === "専門用語" && !semuaSoal.length)
+    return kabar("Soal 専門用語 belum ada di database. Jalankan db/senmon-yougo.sql di Supabase.");
+  if (bab && bab.startsWith("難問") && !semuaSoal.length)
+    return kabar("Soal Bulan 1 belum ada di database. Jalankan db/soal-bulan-01.sql di Supabase.");
   // kalau bab itu belum punya soal: coba kategori, lalu semua soal
   if (bab && !semuaSoal.length) {
     const dua = await db.from("soal").select("*").eq("kategori", kategori || "宿泊分野").order("urutan");
@@ -738,8 +762,9 @@ async function halamanKuis() {
     semuaSoal = tiga.data || [];
   }
 
-  const data = (semuaSoal.length > 10
-    ? acakArr(semuaSoal).slice(0, 10)
+  const maks = salahMode ? 20 : 10;
+  const data = (semuaSoal.length > maks
+    ? acakArr(semuaSoal).slice(0, maks)
     : semuaSoal
   ).map((x) => (saya ? x : kocokOpsi(x))); // soal buatan sendiri: urutan pilihan sesuai yang kamu tulis
 
@@ -804,7 +829,7 @@ async function halamanKuis() {
     }
 
     if (tepat) benar++;
-    else if (sesi && !saya) await db.from("salah").insert({ user_id: sesi.user.id, soal_id: s.id }); // soal_id merujuk tabel soal, bukan soal_saya
+    else if (sesi && !saya && !salahMode) await db.from("salah").insert({ user_id: sesi.user.id, soal_id: s.id }); // soal_id merujuk tabel soal, bukan soal_saya; di mode review sudah ada di daftar
 
     const jelEl = el("k-jelasin");
     const nada = tepat
@@ -1048,6 +1073,11 @@ async function halamanReview() {
   if (!unik.length) {
     el("kosong").hidden = false;
     return;
+  }
+  const tombolKuis = el("kuis-salah");
+  if (tombolKuis) {
+    tombolKuis.hidden = false;
+    tombolKuis.textContent = `Kuis ulang soal yang salah (${Math.min(unik.length, 20)})`;
   }
 
   el("daftar").innerHTML = unik
