@@ -12,12 +12,12 @@ Login + database pakai Supabase.
 - `aset/desain.css` — satu-satunya CSS
 - `aset/app.js` — auth + ambil data + kuis
 - `aset/konfig.js` — URL + publishable key Supabase (boleh publik)
-- `db/skema.sql` — tabel + RLS + isi awal
+- `db/jalankan-sekali.sql` — tabel + RLS + isi awal
 
 ## Pasang (10 menit)
 
 1. Supabase → New project.
-2. SQL Editor → tempel seluruh `db/skema.sql` → Run.
+2. SQL Editor → tempel seluruh `db/jalankan-sekali.sql` → Run.
 3. Authentication → Providers → Email: **matikan** "Confirm email"
    (login pakai nama pengguna, jadi tidak ada email sungguhan).
 4. Project Settings → API → salin **URL** dan **publishable/anon key**.
@@ -44,7 +44,7 @@ bidangmu sebelum dipakai sebagai patokan resmi.
 
 ## Materi bidang 宿泊 (hotel)
 
-`db/isi-hotel.sql` — 6 topik + 15 soal, disusun dari
+`db/jalankan-sekali.sql` — 6 topik + 15 soal, disusun dari
 `特定技能2号評価試験 学習用テキスト 宿泊分野` (65 halaman, milikmu).
 
 Urutan jalan: `skema.sql` → `isi-hotel.sql` → `kosakata.sql`.
@@ -63,7 +63,7 @@ Di halaman flashcard ada filter **Level ujian** + **Bagian**.
 
 ## Flashcard kosakata
 
-`flashcard.html` + `db/kosakata.sql` — **152 kata** (kanji · kana · arti Indonesia),
+`flashcard.html` + `db/jalankan-sekali.sql` — **152 kata** (kanji · kana · arti Indonesia),
 dari 2 PDF 宿泊分野 (1号 52 hlm + 2号 65 hlm). Bacaan diambil dari JMdict (EDRDG),
 bukan ditebak.
 
@@ -80,13 +80,13 @@ Bahasa Indonesia + istilah Jepang.
 - `nilai.html` — 3 angka (kuis dikerjakan · rata-rata benar · skor terakhir) + 20 riwayat.
 - `review.html` — soal yang pernah salah, lengkap jawaban benar + penjelasan.
   Tombol **Sudah paham** menghapus entri itu.
-- Kuis otomatis mencatat jawaban salah ke tabel `salah` (db/review.sql).
+- Kuis otomatis mencatat jawaban salah ke tabel `salah` (db/jalankan-sekali.sql).
 
 Urutan SQL lengkap: `skema.sql` → `isi-hotel.sql` → `kosakata.sql` → `review.sql`.
 
 ## Sumber jawaban (penjelasan soal)
 
-`db/sumber-soal.sql` menambah 6 kolom ke tabel `soal`:
+`db/jalankan-sekali.sql` menambah 6 kolom ke tabel `soal`:
 `bab`, `sumber_pdf`, `halaman`, `kalimat`, `kalimat_ruby`, `kosakata`.
 
 Setelah soal dijawab (kuis) atau saat membaca Review, muncul:
@@ -106,11 +106,11 @@ Penanda supaya tidak tertukar dengan 1号/2号:
 - kuis: buka `kuis.html?sumber=picto` → latar biru + badge **ピクトグラム** di header
 - tombol di beranda: **Kuis ピクトグラム** + **Flashcard ピクトグラム (188)**
 
-SQL: `db/picto.sql` (jalan setelah skema & kosakata).
+SQL: `db/jalankan-sekali.sql` (jalan setelah skema & kosakata).
 
 ## Soal bergambar (piktogram)
 
-`db/picto-gambar.sql`:
+`db/jalankan-sekali.sql`:
 - kolom `gambar` di `soal` dan `kosakata`
 - **187 ikon** dipotong dari PDF (300 dpi) → `aset/picto/001.png …`
 - **187 soal bergambar** (semua ikon): "このピクトグラムは何を表していますか？"
@@ -121,7 +121,7 @@ Jalan setelah `picto.sql`.
 
 ## Soal pilihan bergambar (menjebak)
 
-`db/picto-jebakan.sql` — **69 soal** "「非常口」のピクトグラムはどれですか？"
+`db/jalankan-sekali.sql` — **69 soal** "「非常口」のピクトグラムはどれですか？"
 dengan **4 pilihan berupa ikon** dari kelompok mirip:
 
 - 非常口 / 避難所（建物） / 広域避難場所 / 津波避難場所 / 津波避難ビル
@@ -155,7 +155,7 @@ Badge di header ikut menyebut "・teks" / "・gambar" supaya jelas sedang di man
 3. **Sesi siang / malam** — belum dibuka (nanti).
 
 Pembagian: 35 kata/hari (1.028 kata → 30 hari; hari terakhir 13 kata).
-`db/belajar.sql` — tabel `progres` + RLS (hanya milik sendiri).
+`db/jalankan-sekali.sql` — tabel `progres` + RLS (hanya milik sendiri).
 
 ## Sesi pagi: 3 sub-sesi (satu soal satu layar)
 
@@ -169,7 +169,7 @@ Di dalam tiap sub-sesi:
 - selesai = antrean kosong; tersimpan ke `progres` (sesi `pagi1/2/3`) dengan
   `skor` (benar sekali coba), `total`, `jumlah_soal` (jumlah jawaban), `waktu_ms`
 
-`db/sesi-pagi.sql` — longgarkan constraint `progres.sesi` + kolom waktu.
+`db/jalankan-sekali.sql` — longgarkan constraint `progres.sesi` + kolom waktu.
 
 ## PDF sumber
 

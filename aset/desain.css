@@ -631,3 +631,57 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .baris-rincian .kata-penuh small b { font-weight: 700; }
 #ringkas b.ok, #k-ringkas b.ok { color: var(--ok); }
 #ringkas b.bad, #k-ringkas b.bad { color: var(--bad); }
+
+/* ===== Try out: tampilan ujian CBT (mirip sistem ujian komputer / Prometric) ===== */
+.pm-petunjuk ul { margin: 0 0 10px; padding-left: 18px; font-size: 14px; color: var(--ink-2); }
+.pm-petunjuk li { margin: 4px 0; }
+.pm-setuju { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; font-weight: 700; }
+#mulai:disabled { opacity: .45; cursor: not-allowed; }
+
+body.pm-aktif { background: #dbe3ea; }
+body.pm-aktif .atas { display: none; }
+body.pm-aktif .bungkus { max-width: 920px; padding: 0 0 80px; }
+.pm { font-family: Arial, "Noto Sans JP", sans-serif; background: #fff; border: 1px solid #8a99a8; min-height: 100vh; display: flex; flex-direction: column; }
+.pm-head { background: #1b3a5b; color: #fff; display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; align-items: center; padding: 10px 14px; }
+.pm-judul b { display: block; font-size: 15px; }
+.pm-judul span { font-size: 12px; opacity: .85; }
+.pm-info { display: flex; gap: 16px; font-size: 13px; align-items: center; flex-wrap: wrap; }
+.pm-info b { font-size: 16px; }
+.pm .pm-timer { background: #fff; color: #1b3a5b; border: 0; border-radius: 3px; padding: 2px 8px; font-size: 16px; margin-left: 4px; }
+.pm .pm-timer.pet { background: #ffe9e9; color: #b00020; }
+.pm-isi { flex: 1; padding: 14px 16px 24px; }
+.pm-mark { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #c9d3dc; padding-bottom: 8px; margin-bottom: 14px; font-size: 14px; }
+.pm-mark label { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; color: #1b3a5b; cursor: pointer; }
+.pm-bab { font-size: 12px; color: #5c6b7a; }
+.pm-soal { font-size: 18px; line-height: 1.7; margin: 0 0 14px; color: #111; }
+.pm-opsi { display: flex; flex-direction: column; gap: 6px; }
+.pm-pilih { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #c9d3dc; background: #fff; cursor: pointer; font-size: 16px; }
+.pm-pilih:hover { background: #f1f6fb; }
+.pm-pilih.dipilih { background: #dcebfa; border-color: #1b3a5b; }
+.pm-pilih input { width: 18px; height: 18px; margin: 0; accent-color: #1b3a5b; flex: none; }
+.pm-huruf { font-weight: 800; width: 20px; color: #1b3a5b; flex: none; }
+.pm-teks { flex: 1; line-height: 1.5; }
+.pm-gbr { max-height: 120px; max-width: 100%; }
+.pm-foot { position: sticky; bottom: 0; background: #e9eef3; border-top: 1px solid #8a99a8; display: flex; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+.pm-spasi { flex: 1; }
+.pm-btn { background: linear-gradient(#fdfdfd, #dfe6ec); border: 1px solid #7a8a99; border-radius: 3px; padding: 9px 14px; font-size: 14px; font-weight: 700; color: #1b3a5b; cursor: pointer; font-family: inherit; }
+.pm-btn:hover:not(:disabled) { background: #fff; }
+.pm-btn:disabled { opacity: .4; cursor: default; }
+.pm-btn.aktif { background: #1b3a5b; color: #fff; }
+.pm-akhir { color: #9b1c1c; border-color: #9b1c1c; }
+.pm-filter { display: flex; gap: 8px; margin: 0 0 12px; }
+.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.pm-no { border: 1px solid #7a8a99; background: #fff; border-radius: 3px; padding: 8px 0 4px; font-size: 15px; font-weight: 700; color: #1b3a5b; cursor: pointer; display: flex; flex-direction: column; align-items: center; }
+.pm-no small { font-size: 12px; line-height: 1.2; }
+.pm-no.sudah { background: #e3f1e6; border-color: #3f8a52; }
+.pm-no.tanda { background: #fff2cc; border-color: #c28a00; }
+.pm-no.belum { background: #fff; }
+.pm-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.pm-modal[hidden] { display: none; }
+.pm-dialog { background: #fff; border: 1px solid #1b3a5b; border-radius: 4px; padding: 16px; width: min(380px, 100%); box-shadow: 0 8px 30px rgba(0,0,0,.3); font-family: Arial, "Noto Sans JP", sans-serif; }
+.pm-modal-aksi { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.pm-kalkulator { width: min(300px, 100%); }
+.pm-kalkulator input { width: 100%; box-sizing: border-box; font-size: 24px; text-align: right; padding: 8px; border: 1px solid #7a8a99; background: #f5f8fb; margin-bottom: 8px; font-family: inherit; }
+.kalk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.kalk-grid button { padding: 12px 0; font-size: 18px; border: 1px solid #7a8a99; background: linear-gradient(#fff, #e3e9ef); border-radius: 3px; cursor: pointer; }
+.kalk-grid .kalk-sama { grid-column: span 2; background: #1b3a5b; color: #fff; }
