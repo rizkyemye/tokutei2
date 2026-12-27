@@ -1,14 +1,14 @@
--- Program Bulan 1: 30 hari lanjutan (hari 31-60), 496 kosakata baru (level 'bulan1').
+-- Program Bulan 1 (Januari): 31 hari lanjutan (hari 31-61), 518 kosakata baru (level 'bulan1').
 -- urutan = nomor hari*100 + urutan di hari itu (hari 1 Bulan 1 = 101...). Aman diulang.
 do $$
 declare c text;
 begin
   select conname into c from pg_constraint
-   where conrelid = 'progres'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%hari%' and conname <> 'progres_hari_60';
+   where conrelid = 'progres'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%hari%' and conname <> 'progres_hari_61';
   if c is not null then execute format('alter table progres drop constraint %I', c); end if;
 end $$;
-alter table progres drop constraint if exists progres_hari_60;
-alter table progres add constraint progres_hari_60 check (hari between 1 and 60);
+alter table progres drop constraint if exists progres_hari_61;
+alter table progres add constraint progres_hari_61 check (hari between 1 and 61);
 
 delete from kosakata where level = 'bulan1';
 insert into kosakata (kanji,kana,arti,grup,level,urutan) values
@@ -507,4 +507,26 @@ insert into kosakata (kanji,kana,arti,grup,level,urutan) values
 ('利用規約','りようきやく','syarat penggunaan','ミニ総復習：実務の場面','bulan1',3016),
 ('宿泊約款','しゅくはくやっかん','ketentuan menginap','ミニ総復習：実務の場面','bulan1',3017),
 ('館内案内','かんないあんない','panduan dalam gedung','ミニ総復習：実務の場面','bulan1',3018),
-('周辺情報','しゅうへんじょうほう','info sekitar','ミニ総復習：実務の場面','bulan1',3019);
+('周辺情報','しゅうへんじょうほう','info sekitar','ミニ総復習：実務の場面','bulan1',3019),
+('年末年始','ねんまつねんし','akhir & awal tahun','総復習：新年・年末年始の接客','bulan1',3101),
+('大晦日','おおみそか','malam tahun baru','総復習：新年・年末年始の接客','bulan1',3102),
+('元旦','がんたん','pagi 1 Januari','総復習：新年・年末年始の接客','bulan1',3103),
+('初詣','はつもうで','kunjungan kuil pertama tahun ini','総復習：新年・年末年始の接客','bulan1',3104),
+('お正月','おしょうがつ','tahun baru','総復習：新年・年末年始の接客','bulan1',3105),
+('おせち料理','おせちりょうり','hidangan tahun baru','総復習：新年・年末年始の接客','bulan1',3106),
+('お雑煮','おぞうに','sup mochi tahun baru','総復習：新年・年末年始の接客','bulan1',3107),
+('年越しそば','としこしそば','soba malam tahun baru','総復習：新年・年末年始の接客','bulan1',3108),
+('初日の出','はつひので','matahari terbit pertama tahun ini','総復習：新年・年末年始の接客','bulan1',3109),
+('福袋','ふくぶくろ','kantong keberuntungan','総復習：新年・年末年始の接客','bulan1',3110),
+('お年玉','おとしだま','angpao tahun baru','総復習：新年・年末年始の接客','bulan1',3111),
+('帰省','きせい','pulang kampung','総復習：新年・年末年始の接客','bulan1',3112),
+('混雑','こんざつ','keramaian','総復習：新年・年末年始の接客','bulan1',3113),
+('満席','まんせき','kursi penuh','総復習：新年・年末年始の接客','bulan1',3114),
+('待ち時間','まちじかん','waktu tunggu','総復習：新年・年末年始の接客','bulan1',3115),
+('繁忙','はんぼう','sibuk','総復習：新年・年末年始の接客','bulan1',3116),
+('特別料金','とくべつりょうきん','tarif khusus','総復習：新年・年末年始の接客','bulan1',3117),
+('臨時','りんじ','sementara / khusus','総復習：新年・年末年始の接客','bulan1',3118),
+('営業時間','えいぎょうじかん','jam operasional','総復習：新年・年末年始の接客','bulan1',3119),
+('休業','きゅうぎょう','tutup','総復習：新年・年末年始の接客','bulan1',3120),
+('新春','しんしゅん','awal musim semi / tahun baru','総復習：新年・年末年始の接客','bulan1',3121),
+('お祝い','おいわい','perayaan','総復習：新年・年末年始の接客','bulan1',3122);

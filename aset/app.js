@@ -1130,7 +1130,7 @@ async function semuaKata(denganPicto = false) {
 }
 
 
-// Program: hari 1-30 = dasar (28 kata/hari). Hari 31-60 = Bulan 1 (kata level 'bulan1',
+// Program: hari 1-30 = Desember/dasar (28 kata/hari). Hari 31-61 = Bulan 1 (Januari, 31 hari) (kata level 'bulan1',
 // urutan = (hari Bulan 1)*100 + nomor, jumlah kata per hari mengikuti tema).
 const HARI_DASAR = 30;
 async function kataBulan1() {
@@ -1139,7 +1139,7 @@ async function kataBulan1() {
   return error ? [] : data || [];
 }
 const hariMaks = (b1) => (b1 && b1.length ? HARI_DASAR + Math.max(...b1.map((k) => Math.floor(k.urutan / 100))) : HARI_DASAR);
-const namaHari = (n) => (n > HARI_DASAR ? `Bulan 1 · Hari ${n - HARI_DASAR}` : `Hari ${n}`);
+const namaHari = (n) => (n > HARI_DASAR ? `Januari · Hari ${n - HARI_DASAR}` : `Hari ${n}`);
 const kataHari = (semua, n, b1 = []) => n > HARI_DASAR
   ? b1.filter((k) => Math.floor(k.urutan / 100) === n - HARI_DASAR)
   : semua.slice((n - 1) * PER_HARI, n * PER_HARI);
@@ -1167,15 +1167,15 @@ async function halamanBelajar() {
     const tanda = p ? "✓" : m ? "◐" : n;
     return `<a class="kartu-hari ${status}" href="hari.html?n=${n}">
       <span class="tanda">${tanda}</span>
-      <span class="ket">${n > HARI_DASAR ? "B1 · Hari " + (n - HARI_DASAR) : "Hari " + n}</span>
+      <span class="ket">${n > HARI_DASAR ? "Jan · Hari " + (n - HARI_DASAR) : "Hari " + n}</span>
       <span class="jml">${kataHari(semua, n, b1).length} kata</span>
     </a>`;
   };
   el("daftar-hari").innerHTML =
-    `<p class="judul-bagian" style="grid-column:1/-1;margin:0">Dasar · hari 1–${total}</p>` +
+    `<p class="judul-bagian" style="grid-column:1/-1;margin:0">Desember (bulan 12) · hari 1–${total}</p>` +
     nomorHari.filter((n) => n <= HARI_DASAR).map(kartuHari).join("") +
     (hariBulan1
-      ? `<p class="judul-bagian" style="grid-column:1/-1;margin:14px 0 0">Bulan 1 · ${hariBulan1} hari lanjutan</p>` +
+      ? `<p class="judul-bagian" style="grid-column:1/-1;margin:14px 0 0">Januari (bulan 1) · ${hariBulan1} hari lanjutan</p>` +
         nomorHari.filter((n) => n > HARI_DASAR).map(kartuHari).join("")
       : "");
   document.querySelectorAll("[data-progres]").forEach((n) => (n.textContent = Object.keys(prog).length));
@@ -1190,7 +1190,7 @@ async function halamanHari() {
   const kata = kataHari(semua, n, b1);
   const prog = await progresSaya();
 
-  el("label-hari").textContent = n > HARI_DASAR ? `Bulan 1 · Hari ${n - HARI_DASAR} / ${hariMaks(await kataBulan1()) - HARI_DASAR}` : `Hari ${n} / 30`;
+  el("label-hari").textContent = n > HARI_DASAR ? `Januari (bulan 1) · Hari ${n - HARI_DASAR} / ${hariMaks(await kataBulan1()) - HARI_DASAR}` : `Hari ${n} / 30`;
   el("judul-hari").textContent = namaHari(n);
   el("info-hari").textContent = `${kata.length} kata · ${[...new Set(kata.map((k) => k.grup))].length} bagian`;
 
