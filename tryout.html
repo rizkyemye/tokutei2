@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Try out — 特定技能2号</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261227g">
+<title>模擬試験 — 特定技能2号</title>
+<link rel="stylesheet" href="aset/desain.css?v=20261227h">
 </head>
 <body data-page="tryout">
 <header class="atas">
@@ -12,7 +12,7 @@
     <a class="lambang" href="app.html">← 特定技能<b>2号</b></a>
     <span class="atas-kanan">
       <span class="nama-user" data-nama></span>
-      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">Keluar</button>
+      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">ログアウト</button>
     </span>
   </div>
 </header>
@@ -22,37 +22,37 @@
 
   <!-- layar pembuka -->
   <section id="layar-mulai">
-    <p class="label-kategori">Try out</p>
-    <h1>Simulasi ujian</h1>
-    <p class="kecil">70 soal dalam 60 menit — <b>50 soal teori (学科)</b> + <b>20 soal studi kasus (実技)</b>, sesuai format ujian TG2 宿泊.</p>
+    <p class="label-kategori">模擬試験</p>
+    <h1>本番形式の模擬試験</h1>
+    <p class="kecil">60分で70問。<b>学科50問</b>と<b>実技20問</b>で、特定技能2号（宿泊）の試験形式に合わせています。</p>
 
     <div class="peti" style="margin-top:16px">
-      <p class="judul-bagian" style="margin:0 0 10px">Komposisi</p>
+      <p class="judul-bagian" style="margin:0 0 10px">出題内容</p>
       <ul class="tryout-komposisi" id="komposisi"></ul>
-      <p class="kecil" style="margin-top:12px">Waktu <b>60 menit</b> · mundur otomatis · boleh lewati &amp; kembali · <b>lulus jika ≥90% di tiap bagian</b> · kalkulator layar ada di sistem ujian asli.</p>
+      <p class="kecil" style="margin-top:12px">制限時間は<b>60分</b>です。問題は飛ばしたり戻ったりできます。<b>学科・実技それぞれ90％以上で合格</b>です。</p>
     </div>
 
     <div class="peti pm-petunjuk" style="margin-top:12px">
-      <p class="judul-bagian" style="margin:0 0 8px">Petunjuk (tampilan seperti ujian CBT / Prometric)</p>
+      <p class="judul-bagian" style="margin:0 0 8px">操作方法（プロメトリックの試験画面に準じています）</p>
       <ul>
-        <li>Klik <b>nomor soal</b> di kiri untuk pindah ke soal itu, atau pakai <b>Back</b> dan <b>Next</b> di kanan bawah.</li>
-        <li>Ikon <b>bendera</b> menandai soal untuk ditinjau nanti. Tandanya juga muncul di nomor soal.</li>
-        <li>Ujian dibagi dua bagian: 学科 lalu 実技. Tekan <b>Finish Section</b> kalau satu bagian selesai, lalu konfirmasi dua kali.</li>
-        <li>Bagian yang sudah selesai <b>tidak bisa dibuka lagi</b>.</li>
-        <li>Selama ujian tidak ada tanda benar atau salah. Waktu habis berarti ujian otomatis selesai.</li>
+        <li>左の<b>問題番号</b>をクリックすると、その問題に移動します。右下の<b>戻る</b>と<b>次へ</b>でも移動できます。</li>
+        <li><b>旗</b>のアイコンで、後で見直す問題に印を付けられます。印は問題番号にも表示されます。</li>
+        <li>試験は学科、実技の順に2つのセクションに分かれています。終わったら<b>セクション終了</b>を押し、確認画面で2回確定します。</li>
+        <li>終了したセクションには<b>戻れません</b>。</li>
+        <li>試験中は正誤が表示されません。時間切れになると自動で終了します。</li>
       </ul>
-      <p class="pm-legenda-judul">Arti nomor soal</p>
+      <p class="pm-legenda-judul">問題番号ボタンの見方</p>
       <ul class="pm-legenda">
-        <li><span class="pm-no"><i>1</i></span>Belum dijawab</li>
-        <li><span class="pm-no sudah"><i>1</i></span>Dijawab</li>
-        <li><span class="pm-no kini"><i>1</i></span>Soal sekarang, belum dijawab</li>
-        <li><span class="pm-no kini sudah"><i>1</i></span>Soal sekarang, dijawab</li>
-        <li><span class="pm-no tanda"><i>1</i></span>Belum dijawab, ditinjau nanti</li>
-        <li><span class="pm-no sudah tanda"><i>1</i></span>Dijawab, ditinjau nanti</li>
+        <li><span class="pm-no"><i>1</i></span>未解答</li>
+        <li><span class="pm-no sudah"><i>1</i></span>解答済み</li>
+        <li><span class="pm-no kini"><i>1</i></span>現在の問題（未解答）</li>
+        <li><span class="pm-no kini sudah"><i>1</i></span>現在の問題（解答済み）</li>
+        <li><span class="pm-no tanda"><i>1</i></span>未解答・後で見直す</li>
+        <li><span class="pm-no sudah tanda"><i>1</i></span>解答済み・後で見直す</li>
       </ul>
-      <label class="pm-setuju"><input type="checkbox" id="pm-setuju"> Saya sudah membaca petunjuk dan siap memulai.</label>
+      <label class="pm-setuju"><input type="checkbox" id="pm-setuju"> 操作方法を読みました。試験を始めます。</label>
     </div>
-    <button id="mulai" class="tombol penuh" style="margin-top:16px" disabled>Mulai try out</button>
+    <button id="mulai" class="tombol penuh" style="margin-top:16px" disabled>模擬試験を始める</button>
     <p class="kecil" id="catatan-terakhir" style="margin-top:12px"></p>
   </section>
 
@@ -60,13 +60,13 @@
   <section id="layar-ujian" class="pm" hidden>
     <div class="pm-head">
       <div class="pm-judul"><span id="t-nomor"></span><span id="t-bab"></span></div>
-      <div class="pm-waktu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 6v6H8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><span><span class="pm-waktu-label">Total Test Time Remaining</span><b id="t-timer" class="pm-timer" role="timer" aria-label="Sisa waktu">01:00:00</b></span></div>
-      <button id="t-akhir" class="pm-btn pm-kuning">Finish Section</button>
+      <div class="pm-waktu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 6v6H8" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><span><span class="pm-waktu-label">試験の残り時間</span><b id="t-timer" class="pm-timer" role="timer" aria-label="残り時間">01:00:00</b></span></div>
+      <button id="t-akhir" class="pm-btn pm-kuning">セクション終了</button>
     </div>
-    <div class="pm-strip"><span>Test: 特定技能2号 宿泊</span><span>Candidate: <span data-nama></span></span></div>
+    <div class="pm-strip"><span>試験：特定技能2号 宿泊</span><span>受験者：<span data-nama></span></span></div>
     <div class="pm-badan">
-      <ol id="pm-bagian" class="pm-bagian" aria-label="Bagian ujian"></ol>
-      <nav id="pm-nomor" class="pm-nomor" aria-label="Nomor soal"></nav>
+      <ol id="pm-bagian" class="pm-bagian" aria-label="セクション"></ol>
+      <nav id="pm-nomor" class="pm-nomor" aria-label="問題番号"></nav>
       <div class="pm-isi" id="pm-isi">
         <p class="pm-soal" id="t-soal"></p>
         <img id="t-gambar" class="gambar-soal" alt="" hidden>
@@ -74,25 +74,25 @@
       </div>
     </div>
     <div class="pm-foot">
-      <button id="t-atur" class="pm-ikon" aria-label="Ukuran huruf" title="Ukuran huruf"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.500 11a7.6 7.6 0 0 0 0 2l-2.1 1.600 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.500a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
-      <button id="t-kalk" class="pm-ikon" aria-label="Kalkulator" title="Kalkulator"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 4h6v4H2zm7 0h6v4H9zm7 0h6v4h-6zM2 10h6v4H2zm7 0h6v4H9zm7 0h6v4h-6zM2 16h6v4H2zm7 0h6v4H9zm7 0h6v4h-6z"/></svg></button>
-      <button id="t-bantu" class="pm-ikon" aria-label="Bantuan: arti nomor soal" title="Bantuan"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 14v2.5h2.600V16zM8 9.5h2.5c0-1 .6-1.6 1.5-1.6s1.5.5 1.5 1.3c0 .7-.4 1.1-1.2 1.7-1.2.9-1.6 1.6-1.6 3.1v.5h2.5c0-1.1.3-1.5 1.2-2.2 1-.8 1.7-1.7 1.7-3.2 0-2.1-1.6-3.5-4-3.5-2.5 0-4.1 1.5-4.1 3.900z"/></svg></button>
+      <button id="t-atur" class="pm-ikon" aria-label="文字サイズ" title="文字サイズ"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.5 7.5 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.5 7.5 0 0 0-1.7 1l-2.5-1-2 3.5L6.500 11a7.6 7.6 0 0 0 0 2l-2.1 1.600 2 3.5 2.5-1a7.5 7.5 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.5 7.5 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.500a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
+      <button id="t-kalk" class="pm-ikon" aria-label="電卓" title="電卓"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 4h6v4H2zm7 0h6v4H9zm7 0h6v4h-6zM2 10h6v4H2zm7 0h6v4H9zm7 0h6v4h-6zM2 16h6v4H2zm7 0h6v4H9zm7 0h6v4h-6z"/></svg></button>
+      <button id="t-bantu" class="pm-ikon" aria-label="ヘルプ：問題番号ボタンの見方" title="ヘルプ"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.3 14v2.5h2.600V16zM8 9.5h2.5c0-1 .6-1.6 1.5-1.6s1.5.5 1.5 1.3c0 .7-.4 1.1-1.2 1.7-1.2.9-1.6 1.6-1.6 3.1v.5h2.5c0-1.1.3-1.5 1.2-2.2 1-.8 1.7-1.7 1.7-3.2 0-2.1-1.6-3.5-4-3.5-2.5 0-4.1 1.5-4.1 3.900z"/></svg></button>
       <span class="pm-spasi"></span>
-      <button id="t-mark" class="pm-ikon pm-ijo" aria-pressed="false" aria-label="Tandai untuk ditinjau nanti" title="Tandai untuk ditinjau nanti"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2h2v1h12l-3 5 3 5H7v9H5z"/></svg></button>
-      <button id="t-prev" class="pm-btn pm-ijo"><span aria-hidden="true">‹</span> Back</button>
-      <button id="t-lanjut" class="pm-btn pm-ijo">Next <span aria-hidden="true">›</span></button>
+      <button id="t-mark" class="pm-ikon pm-ijo" aria-pressed="false" aria-label="後で見直す" title="後で見直す"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 2h2v1h12l-3 5 3 5H7v9H5z"/></svg></button>
+      <button id="t-prev" class="pm-btn pm-ijo"><span aria-hidden="true">‹</span> 戻る</button>
+      <button id="t-lanjut" class="pm-btn pm-ijo">次へ <span aria-hidden="true">›</span></button>
     </div>
   </section>
 
   <!-- setelah bagian terakhir selesai / waktu habis -->
   <section id="layar-feedback" class="pm" hidden>
     <div class="pm-head">
-      <div class="pm-judul"><b>Test Feedback</b></div>
-      <button id="f-keluar" class="pm-btn pm-kuning">Exit Test</button>
+      <div class="pm-judul"><b>試験結果</b></div>
+      <button id="f-keluar" class="pm-btn pm-kuning">試験を終了</button>
     </div>
     <div class="pm-isi">
       <p class="pm-kotak pm-pesan" id="f-pesan" role="status"></p>
-      <div class="pm-hasil"><p>Test Result</p><dl><dt>Grade:</dt><dd id="f-grade"></dd></dl></div>
+      <div class="pm-hasil"><p>結果</p><dl><dt>判定：</dt><dd id="f-grade"></dd></dl></div>
     </div>
     <div class="pm-foot"></div>
   </section>
@@ -108,16 +108,16 @@
     </div>
   </div>
 
-  <div id="pm-bantu" class="pm-modal" role="dialog" aria-modal="true" aria-label="Arti nomor soal" hidden>
+  <div id="pm-bantu" class="pm-modal" role="dialog" aria-modal="true" aria-label="問題番号ボタンの見方" hidden>
     <div class="pm-dialog">
       <div id="pm-bantu-isi"></div>
-      <div class="pm-modal-aksi"><button id="pm-bantu-tutup" class="pm-btn">Close</button></div>
+      <div class="pm-modal-aksi"><button id="pm-bantu-tutup" class="pm-btn">閉じる</button></div>
     </div>
   </div>
 
   <div id="pm-kalk" class="pm-modal" hidden>
     <div class="pm-dialog pm-kalkulator">
-      <input id="kalk-layar" value="0" readonly aria-label="Calculator">
+      <input id="kalk-layar" value="0" readonly aria-label="電卓">
       <div class="kalk-grid">
         <button data-k="C">C</button><button data-k="⌫">⌫</button><button data-k="%">%</button><button data-k="/">÷</button>
         <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*">×</button>
@@ -125,27 +125,27 @@
         <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+">+</button>
         <button data-k="0">0</button><button data-k=".">.</button><button data-k="=" class="kalk-sama">=</button>
       </div>
-      <button id="kalk-tutup" class="pm-btn" style="margin-top:10px;width:100%">Close</button>
+      <button id="kalk-tutup" class="pm-btn" style="margin-top:10px;width:100%">閉じる</button>
     </div>
   </div>
 
   <!-- layar hasil -->
   <section id="layar-hasil" hidden>
-    <p class="label-kategori">Hasil</p>
-    <h1 id="h-judul">Selesai</h1>
+    <p class="label-kategori">結果</p>
+    <h1 id="h-judul">終了</h1>
     <div class="angka-tiga">
-      <div><p class="kecil">Benar</p><p class="skor-besar" id="h-benar">0</p></div>
-      <div><p class="kecil">Salah</p><p class="skor-besar" id="h-salah">0</p></div>
-      <div><p class="kecil">Skor</p><p class="skor-besar" id="h-skor">0</p></div>
+      <div><p class="kecil">正解</p><p class="skor-besar" id="h-benar">0</p></div>
+      <div><p class="kecil">不正解</p><p class="skor-besar" id="h-salah">0</p></div>
+      <div><p class="kecil">得点</p><p class="skor-besar" id="h-skor">0</p></div>
     </div>
     <p class="kecil" id="h-waktu"></p>
     <div class="rincian" id="h-rincian"></div>
-    <a class="tombol penuh" href="tryout.html" style="margin-top:16px">Ulangi try out</a>
-    <a class="tombol garis penuh" href="app.html" style="margin-top:10px">Kembali ke beranda</a>
+    <a class="tombol penuh" href="tryout.html" style="margin-top:16px">もう一度受ける</a>
+    <a class="tombol garis penuh" href="app.html" style="margin-top:10px">ホームに戻る</a>
   </section>
 </div>
 
-<script src="aset/konfig.js?v=20261227g"></script>
-<script type="module" src="aset/app.js?v=20261227g"></script>
+<script src="aset/konfig.js?v=20261227h"></script>
+<script type="module" src="aset/app.js?v=20261227h"></script>
 </body>
 </html>

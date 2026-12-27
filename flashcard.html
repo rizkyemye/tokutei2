@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Flashcard — 特定技能2号</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261227g">
+<title>単語カード — 特定技能2号</title>
+<link rel="stylesheet" href="aset/desain.css?v=20261227h">
 </head>
 <body data-page="kartu">
 <header class="atas">
@@ -12,7 +12,7 @@
     <a class="lambang" href="app.html">← 特定技能<b>2号</b></a>
     <span class="atas-kanan">
       <span class="kecil" id="hitung">0 / 0</span>
-      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">Keluar</button>
+      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">ログアウト</button>
     </span>
   </div>
 </header>
@@ -25,23 +25,23 @@
       <span class="lbl" id="depan-grup"></span>
       <img class="kartu-gambar" id="depan-gambar" alt="" hidden>
       <span class="kanji" id="depan-kanji"></span>
-      <span class="petunjuk">ketuk untuk lihat arti</span>
+      <span class="petunjuk">タップして意味を見る</span>
     </span>
     <span class="sisi belakang">
       <span class="yomi" id="belakang-kana"></span>
-      <span class="arti" id="belakang-arti"></span>
-      <span class="petunjuk">ketuk untuk balik</span>
+      <span class="arti" id="belakang-arti" lang="id"></span>
+      <span class="petunjuk">タップして戻す</span>
     </span>
   </button>
 
   <div style="display:flex;gap:10px;margin-top:14px">
-    <button id="sebelum" class="tombol garis" style="flex:1">← Sebelum</button>
-    <button id="sesudah" class="tombol" style="flex:1">Lagi →</button>
+    <button id="sebelum" class="tombol garis" style="flex:1">← 前へ</button>
+    <button id="sesudah" class="tombol" style="flex:1">次へ →</button>
   </div>
-  <button id="acak" class="tombol garis penuh" style="margin-top:10px">Acak urutan</button>
+  <button id="acak" class="tombol garis penuh" style="margin-top:10px">順番をシャッフル</button>
 </div>
 
-<script src="aset/konfig.js?v=20261227g"></script>
-<script type="module" src="aset/app.js?v=20261227g"></script>
+<script src="aset/konfig.js?v=20261227h"></script>
+<script type="module" src="aset/app.js?v=20261227h"></script>
 </body>
 </html>

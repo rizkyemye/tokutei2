@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Latihan — 特定技能2号</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261227g">
+<title>練習 — 特定技能2号</title>
+<link rel="stylesheet" href="aset/desain.css?v=20261227h">
 </head>
 <body data-page="latihan">
 <header class="atas">
@@ -12,14 +12,14 @@
     <a class="lambang" href="app.html">← 特定技能<b>2号</b></a>
     <span class="atas-kanan">
       <span class="nama-user" data-nama></span>
-      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">Keluar</button>
+      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">ログアウト</button>
     </span>
   </div>
 </header>
 <div class="bungkus">
   <div id="kabar" class="kabar"></div>
 
-  <p class="label-kategori" id="label-sesi">Sesi</p>
+  <p class="label-kategori" id="label-sesi">学習</p>
   <h1 id="judul-sesi"></h1>
   <p class="kecil" id="info-sesi"></p>
 
@@ -27,18 +27,18 @@
     <div class="kartu-lipat" id="kartu-materi">
       <span class="sisi depan">
         <span class="kanji" id="m-kanji"></span>
-        <span class="petunjuk">ketuk untuk lihat bacaan & arti</span>
+        <span class="petunjuk">タップして読み方と意味を見る</span>
       </span>
       <span class="sisi belakang">
         <span class="yomi" id="m-kana"></span>
         <span class="arti" id="m-arti"></span>
-        <span class="petunjuk">ketuk untuk balik</span>
+        <span class="petunjuk">タップして戻す</span>
       </span>
     </div>
     <p class="kecil" id="m-hitung"></p>
     <div style="display:flex;gap:10px;margin-top:12px">
-      <button class="tombol garis" id="m-lewat" style="flex:1">Belum hafal</button>
-      <button class="tombol" id="m-hafal" style="flex:1">Sudah hafal →</button>
+      <button class="tombol garis" id="m-lewat" style="flex:1">まだ覚えていない</button>
+      <button class="tombol" id="m-hafal" style="flex:1">覚えた →</button>
     </div>
   </div>
 
@@ -51,25 +51,25 @@
     <div class="kartu-soal">
       <p class="kecil" id="k-tipe"></p>
       <p class="teks" id="k-tanya"></p>
-      <img class="gambar-soal" id="k-gambar" alt="piktogram" hidden>
+      <img class="gambar-soal" id="k-gambar" alt="ピクトグラム" hidden>
       <div id="k-opsi" class="opsi-satu"></div>
       <div class="jelasin" id="k-jelasin" hidden></div>
       <div id="k-sumber"></div>
     </div>
-    <button class="tombol penuh" id="k-lanjut-soal" hidden style="margin-top:14px">Soal berikutnya →</button>
+    <button class="tombol penuh" id="k-lanjut-soal" hidden style="margin-top:14px">次の問題 →</button>
     <p class="kecil" id="k-antre"></p>
   </div>
 
   <!-- hasil: harus DI LUAR #kuis, karena #kuis disembunyikan saat soal habis (dulu hasilnya ikut hilang) -->
   <div id="k-hasil" class="peti" hidden>
-    <p class="kecil" style="margin:0">Skor kamu</p>
+    <p class="kecil" style="margin:0">あなたの得点</p>
     <p class="skor-besar" id="k-skor"></p>
     <p class="kecil" id="k-ringkas"></p>
     <div class="rincian" id="k-rincian"></div>
-    <a class="tombol penuh" href="hari.html" id="k-lanjut" style="margin-top:10px">Kembali ke hari</a>
+    <a class="tombol penuh" href="hari.html" id="k-lanjut" style="margin-top:10px">この日の学習に戻る</a>
   </div>
 </div>
-<script src="aset/konfig.js?v=20261227g"></script>
-<script type="module" src="aset/app.js?v=20261227g"></script>
+<script src="aset/konfig.js?v=20261227h"></script>
+<script type="module" src="aset/app.js?v=20261227h"></script>
 </body>
 </html>
