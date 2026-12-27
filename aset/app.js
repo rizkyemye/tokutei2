@@ -738,9 +738,10 @@ async function halamanKuis() {
     semuaSoal = tiga.data || [];
   }
 
-  const data = semuaSoal.length > 10
+  const data = (semuaSoal.length > 10
     ? semuaSoal.slice().sort(() => Math.random() - 0.5).slice(0, 10)
-    : semuaSoal;
+    : semuaSoal
+  ).map((x) => (saya ? x : kocokOpsi(x))); // soal buatan sendiri: urutan pilihan sesuai yang kamu tulis
 
   el("info-kuis").textContent = `${data.length} soal · satu soal satu layar`;
   let i = 0, benar = 0, mulaiMs = 0, kunci = false;
@@ -817,7 +818,8 @@ async function halamanKuis() {
 
     const pnJ = el("k-sumber").querySelector(".sumber");
     if (pnJ) pnJ.hidden = false;
-    rincian.push({ no: i + 1, tanya: s.pertanyaan, benar: tepat, ms });
+    rincian.push({ no: i + 1, tanya: s.pertanyaan, benar: tepat, ms,
+      jawab: isian ? teks : teksOpsi(s, j), kunci: isian ? s.jawaban_teks : teksOpsi(s, s.jawaban) });
     el("k-hitung").textContent = `${i + 1} / ${data.length}`;
     el("k-baris").style.width = `${Math.round(((i + 1) / data.length) * 100)}%`;
 
@@ -833,12 +835,9 @@ async function halamanKuis() {
     el("hasil").hidden = false;
     el("skor").textContent = `${benar}/${data.length}`;
     const totalMs = rincian.reduce((a2, r) => a2 + r.ms, 0);
-    el("ringkas").textContent = `rata-rata ${(totalMs / Math.max(rincian.length, 1) / 1000).toFixed(1).replace(".", ",")} s/soal`;
-    el("rincian").innerHTML = rincian.map((r) => `<div class="baris-rincian${r.benar ? "" : " lewat"}">
-      <span class="no">${r.no}</span>
-      <span class="kata">${saya ? esc2(r.tanya) : r.tanya}</span>
-      <span class="waktu">${(r.ms / 1000).toFixed(1).replace(".", ",")} s</span>
-      <span class="tanda">${r.benar ? "✓" : "✗"}</span></div>`).join("");
+    el("ringkas").innerHTML = `<b class="ok">Benar ${benar}</b> · <b class="bad">Salah ${data.length - benar}</b>` +
+      `<br>rata-rata ${(totalMs / Math.max(rincian.length, 1) / 1000).toFixed(1).replace(".", ",")} s/soal`;
+    el("rincian").innerHTML = rincian.map(barisHasil).join("");
     await db.from("nilai").insert({ user_id: sesi.user.id, skor: benar, total: data.length });
   };
 
@@ -899,6 +898,39 @@ function esc2(t) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 
+/* Banyak soal di bank kuncinya A (index 0), jadi "A semua". Urutan pilihan diacak saat soal ditampilkan
+   dan kunci jawaban ikut dipindah. Pilihan gambar & pilihan teks diacak dengan urutan yang sama. */
+function kocokOpsi(s) {
+  const gambar = Array.isArray(s.pilihan_gambar) && s.pilihan_gambar.length ? s.pilihan_gambar : null;
+  const teks = Array.isArray(s.pilihan) ? s.pilihan : null;
+  const n = (gambar || teks || []).length;
+  if (n < 2 || !(s.jawaban >= 0 && s.jawaban < n)) return s;
+  const urut = [...Array(n).keys()];
+  for (let i = n - 1; i > 0; i--) { // Fisher-Yates
+    const j = Math.floor(Math.random() * (i + 1));
+    [urut[i], urut[j]] = [urut[j], urut[i]];
+  }
+  const ikut = (arr) => (arr && arr.length === n ? urut.map((i) => arr[i]) : arr);
+  return { ...s, pilihan: ikut(s.pilihan), pilihan_gambar: ikut(s.pilihan_gambar), jawaban: urut.indexOf(s.jawaban) };
+}
+
+// teks satu pilihan untuk ditampilkan di hasil, mis. "B. 30度"
+function teksOpsi(s, j) {
+  if (s.pilihan_gambar && s.pilihan_gambar.length) return `gambar ke-${j + 1}`;
+  return `${String.fromCharCode(65 + j)}. ${(s.pilihan || [])[j] ?? ""}`;
+}
+
+// satu baris hasil: soal lengkap, ✓/✗, dan untuk yang salah: jawabanmu vs jawaban benar
+function barisHasil(r) {
+  const detik = r.ms != null ? `<span class="waktu">${(r.ms / 1000).toFixed(1).replace(".", ",")} s</span>` : "";
+  const koreksi = r.benar ? "" : `<small class="koreksi-salah">Jawabanmu: <b>${esc2(r.jawab || "tidak dijawab")}</b></small>
+      <small class="koreksi-benar">Jawaban benar: <b>${esc2(r.kunci)}</b></small>`;
+  return `<div class="baris-rincian detail${r.benar ? "" : " lewat"}">
+    <span class="no">${r.no}</span>
+    <span class="kata-penuh">${esc2(r.tanya)}${koreksi}</span>${detik}
+    <span class="tanda">${r.benar ? "✓" : "✗"}</span></div>`;
+}
+
 function hurufOpsi(s, j) {
   if (s.pilihan_gambar && s.pilihan_gambar.length) return `gambar ke-${j + 1}`;
   return String.fromCharCode(65 + j);
@@ -944,10 +976,17 @@ function panelBahas(s) {
   </div>`;
 }
 
+// berkas PDF sumber soal. Dulu selalu 2gou, jadi soal 1号 membuka halaman yang salah.
+const BERKAS_PDF = { "2号": "2gou-shukuhaku.pdf", "宿泊分野": "2gou-shukuhaku.pdf", "1号": "1gou-shukuhaku.pdf", "picto": "pictogram.pdf" };
+function berkasPdf(s) {
+  if (s.sumber_pdf && BERKAS_PDF[s.sumber_pdf]) return BERKAS_PDF[s.sumber_pdf];
+  return /1号/.test(s.kategori || "") ? BERKAS_PDF["1号"] : BERKAS_PDF["2号"];
+}
+
 function panelSumber(s) {
   if (!s.bab && !s.kalimat) return "";
   const halaman = s.halaman
-    ? ` ・ <a class="tautan-pdf" href="aset/pdf/2gou-shukuhaku.pdf#page=${s.halaman}" target="_blank" rel="noopener">halaman ${s.halaman} ↗</a>`
+    ? ` ・ <a class="tautan-pdf" href="aset/pdf/${berkasPdf(s)}#page=${s.halaman}" target="_blank" rel="noopener">halaman ${s.halaman} ↗</a>`
     : "";
   return `<div class="sumber" hidden>
     <p class="kutipan">${s.kalimat ? "「" + s.kalimat + "」" : ""}</p>
@@ -993,7 +1032,7 @@ async function halamanReview() {
   if (!sesi) return;
   const { data, error } = await db
     .from("salah")
-    .select("id,soal_id,soal(pertanyaan,pilihan,jawaban,penjelasan,bab,sumber_pdf,halaman,kalimat,kalimat_ruby,kosakata)")
+    .select("id,soal_id,soal(pertanyaan,pilihan,jawaban,penjelasan,kategori,bab,sumber_pdf,halaman,kalimat,kalimat_ruby,kosakata)")
     .order("dibuat", { ascending: false })
     .limit(50);
   if (error) return kabar("Gagal memuat review: " + error.message);
@@ -1325,6 +1364,7 @@ async function sesiSoal(n, jenis, kata) {
     const dariBank = ambil(30, (n * 7) % isiBank.length, new Set(soalKemarin.map((s) => s.id)));
     daftar = [...dariBank, ...soalKemarin].sort(() => Math.random() - 0.5);
   }
+  daftar = daftar.map(kocokOpsi);
   const ses = (await db.auth.getSession()).data.session;
   let i = 0, benar = 0, mulaiMs = 0, kunciJawab = false;
   const rincian = [];
@@ -1392,7 +1432,7 @@ async function sesiSoal(n, jenis, kata) {
     tandaOpsi(el("k-opsi"), s.jawaban, j);
     const pnJ = el("k-sumber").querySelector(".sumber");
     if (pnJ) pnJ.hidden = false;
-    rincian.push({ no: i + 1, tanya: s.pertanyaan, benar: tepat, ms });
+    rincian.push({ no: i + 1, tanya: s.pertanyaan, benar: tepat, ms, jawab: teksOpsi(s, j), kunci: teksOpsi(s, s.jawaban) });
     el("k-baris").style.width = `${Math.round(((i + 1) / daftar.length) * 100)}%`;
     el("k-lanjut-soal").hidden = false;
     el("k-lanjut-soal").textContent = i + 1 < daftar.length ? "Soal berikutnya →" : "Lihat hasil →";
@@ -1405,11 +1445,9 @@ async function sesiSoal(n, jenis, kata) {
     el("k-hasil").hidden = false;
     el("k-skor").textContent = `${benar}/${daftar.length}`;
     const totalMs = rincian.reduce((a2, r) => a2 + r.ms, 0);
-    el("k-ringkas").textContent = `rata-rata ${(totalMs / Math.max(rincian.length, 1) / 1000).toFixed(1).replace(".", ",")} s/soal`;
-    el("k-rincian").innerHTML = rincian.map((r) => `<div class="baris-rincian${r.benar ? "" : " lewat"}">
-      <span class="no">${r.no}</span><span class="kata">${r.tanya}</span>
-      <span class="waktu">${(r.ms / 1000).toFixed(1).replace(".", ",")} s</span>
-      <span class="tanda">${r.benar ? "✓" : "✗"}</span></div>`).join("");
+    el("k-ringkas").innerHTML = `<b class="ok">Benar ${benar}</b> · <b class="bad">Salah ${daftar.length - benar}</b>` +
+      `<br>rata-rata ${(totalMs / Math.max(rincian.length, 1) / 1000).toFixed(1).replace(".", ",")} s/soal`;
+    el("k-rincian").innerHTML = rincian.map(barisHasil).join("");
     el("k-lanjut").href = `hari.html?n=${n}`;
     await db.from("progres").upsert(
       { user_id: ses.user.id, hari: n, sesi: jenis, skor: benar, total: daftar.length,
@@ -1505,7 +1543,7 @@ async function halamanTryout() {
   teori = acakArr(teori).slice(0, TRY_TEORI);
 
   const kasus = acakArr(kasusBank).slice(0, TRY_KASUS);
-  const soal = [...teori, ...kasus];
+  const soal = [...teori, ...kasus].map(kocokOpsi);
   const batasKasus = teori.length;   // index pertama bagian kasus
   if (!soal.length) return kabar("Belum ada soal di database.");
 
@@ -1570,7 +1608,8 @@ async function halamanTryout() {
     soal.forEach((s, k) => {
       const tepat = jawaban[k] === s.jawaban;
       if (tepat) benar++; else salah++;
-      catatan.push({ no: k + 1, tanya: s.pertanyaan, bab: s.bab, benar: tepat });
+      catatan.push({ no: k + 1, tanya: s.pertanyaan, bab: s.bab, benar: tepat,
+        jawab: jawaban[k] == null ? "" : teksOpsi(s, jawaban[k]), kunci: teksOpsi(s, s.jawaban) });
     });
     el("layar-ujian").hidden = true;
     el("layar-hasil").hidden = false;
@@ -1590,12 +1629,7 @@ async function halamanTryout() {
         `実技 <b>${pctKasus}%</b> (${benarKasus}/${kasus.length}) · ambang lulus 90% tiap bagian` +
         `<br>Waktu terpakai ${Math.floor((TRY_MENIT * 60 - sisaDetik) / 60)} menit`;
     }
-    el("h-rincian").innerHTML = catatan.map((c) =>
-      `<div class="baris-rincian${c.benar ? "" : " lewat"}">
-        <span class="no">${c.no}</span>
-        <span class="kata">${c.tanya || ""}</span>
-        <span class="tanda">${c.benar ? "✓" : "✗"}</span>
-      </div>`).join("");
+    el("h-rincian").innerHTML = catatan.map(barisHasil).join("");
     try {
       await db.from("nilai").insert({ user_id: sesi.user.id, skor: benar, total: soal.length });
     } catch (_) {}
