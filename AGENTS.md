@@ -9,3 +9,4 @@ Supabase project: TG2 (org Emye Org)
 - Flashcard dan sesi "チェック materi" sudah dihapus (2026-11-07).
 - Tema: "Matcha" (teal + kuning, M PLUS Rounded 1c), token warna di `:root` aset/desain.css.
 - Layar ujian try out (`.pm*`) punya gaya sendiri: meniru sistem Prometric asli (nomor soal di kiri, bendera, Finish Section 2x konfirmasi, Test Feedback). Jangan ikut diwarnai tema.
+- Teks tampilan (UI) bahasa Jepang (です・ます). Yang tetap Indonesia: arti kosakata, terjemahan soal/pembahasan, isi materi, arti motivasi (beri `lang="id"`). Judul dari database lewat `jp()` / `RINGKAS_JP` di aset/app.js, nilai di database jangan diubah.

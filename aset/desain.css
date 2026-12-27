@@ -623,6 +623,10 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 #ringkas b.ok, #k-ringkas b.ok { color: var(--ok); }
 #ringkas b.bad, #k-ringkas b.bad { color: var(--bad); }
 
+/* teks Jepang: putus baris di batas frasa, bukan di tengah kata */
+h1, .judul-bagian, .nama, .hero-judul, .kecil, .ket, .pm-petunjuk li, .tombol, #pm-modal-teks { word-break: auto-phrase; }
+.tombol, .aksi, .pm-btn { white-space: nowrap; }
+
 /* ===== Try out: layar ujian mengikuti sistem Prometric (biru tua, garis hijau, tombol kuning) ===== */
 .pm-petunjuk ul { margin: 0 0 10px; padding-left: 18px; font-size: 14px; color: var(--ink-2); }
 .pm-petunjuk li { margin: 4px 0; }
