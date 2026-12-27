@@ -1620,42 +1620,58 @@ async function halamanTryout() {
 
   let i = 0, benar = 0, salah = 0, sisaDetik = TRY_MENIT * 60;
   const jawaban = new Array(soal.length).fill(null);
+  const tanda = new Set();          // soal yang di-Mark untuk dicek lagi
   const catatan = [];
-  let waktuId = null, mulaiMs = 0;
+  let waktuId = null, mode = "soal", filterReview = "semua";
+  const HURUF = ["A", "B", "C", "D", "E", "F"];
 
+  // gaya CBT: pilihan = radio, tidak ada warna benar/salah selama ujian
   const tampilSoal = () => {
+    mode = "soal";
+    el("pm-soal-area").hidden = false;
+    el("pm-review").hidden = true;
     const s = soal[i];
-    el("t-nomor").textContent = `${i + 1} / ${soal.length}`;
-    el("t-baris").style.width = `${Math.round(((i + 1) / soal.length) * 100)}%`;
-    el("t-bab").textContent = s.bab || s.kategori || "";
+    el("t-nomor").textContent = `${i + 1} of ${soal.length}`;
+    el("t-bab").textContent = i < batasKasus ? "学科 · teori" : "実技 · studi kasus";
     el("t-soal").textContent = s.pertanyaan || "";
+    el("t-mark").checked = tanda.has(i);
     const g = el("t-gambar");
     if (s.gambar) { g.src = s.gambar; g.hidden = false; } else { g.hidden = true; g.removeAttribute("src"); }
 
     const ops = el("t-opsi");
     const pakaiGambar = Array.isArray(s.pilihan_gambar) && s.pilihan_gambar.length;
-    if (pakaiGambar) {
-      ops.className = "pilihan-gambar";
-      ops.innerHTML = s.pilihan_gambar.map((src, j) =>
-        `<button class="pilihan opsi-gambar" data-j="${j}"><img src="${src}" alt=""></button>`).join("");
-    } else {
-      ops.className = "opsi-satu";
-      ops.innerHTML = (s.pilihan || []).map((p, j) =>
-        `<button class="pilihan" data-j="${j}">${p}</button>`).join("");
-    }
-    ops.querySelectorAll(".pilihan").forEach((b) => {
-      const j = Number(b.dataset.j);
-      if (jawaban[i] === j) b.classList.add("benar");
-      b.onclick = () => {
-        jawaban[i] = j;
-        ops.querySelectorAll(".pilihan").forEach((x) => x.classList.remove("benar"));
-        b.classList.add("benar");
-        el("t-status").textContent = `jawaban ${i + 1} tersimpan`;
+    const daftarOpsi = pakaiGambar ? s.pilihan_gambar : (s.pilihan || []);
+    ops.innerHTML = daftarOpsi.map((p, j) =>
+      `<label class="pm-pilih${jawaban[i] === j ? " dipilih" : ""}">
+        <input type="radio" name="pm-jawab" value="${j}" ${jawaban[i] === j ? "checked" : ""}>
+        <span class="pm-huruf">${HURUF[j] || j + 1}</span>
+        ${pakaiGambar ? `<img src="${p}" alt="" class="pm-gbr">` : `<span class="pm-teks">${p}</span>`}
+      </label>`).join("");
+    ops.querySelectorAll("input").forEach((r) => {
+      r.onchange = () => {
+        jawaban[i] = Number(r.value);
+        ops.querySelectorAll(".pm-pilih").forEach((x) => x.classList.remove("dipilih"));
+        r.closest(".pm-pilih").classList.add("dipilih");
       };
     });
-    el("t-status").textContent = jawaban[i] == null ? "belum dijawab" : `jawaban tersimpan`;
-    el("t-lanjut").textContent = i === soal.length - 1 ? "Selesai" : "Berikutnya";
-    mulaiMs = performance.now();
+    el("t-prev").disabled = i === 0;
+    el("t-lanjut").disabled = i === soal.length - 1;
+  };
+
+  const tampilReview = () => {
+    mode = "review";
+    el("pm-soal-area").hidden = true;
+    el("pm-review").hidden = false;
+    const status = (k) => (tanda.has(k) ? "tanda" : jawaban[k] == null ? "belum" : "sudah");
+    const lihat = soal.map((_, k) => k).filter((k) =>
+      filterReview === "semua" || (filterReview === "belum" && jawaban[k] == null) || (filterReview === "tanda" && tanda.has(k)));
+    el("pm-grid").innerHTML = lihat.map((k) =>
+      `<button class="pm-no ${status(k)}" data-k="${k}">${k + 1}<small>${status(k) === "tanda" ? "⚑" : jawaban[k] == null ? "·" : "✓"}</small></button>`).join("")
+      || '<p class="kecil">Tidak ada soal di filter ini.</p>';
+    el("pm-grid").querySelectorAll(".pm-no").forEach((b) => (b.onclick = () => { i = Number(b.dataset.k); tampilSoal(); }));
+    const belum = jawaban.filter((x) => x == null).length;
+    el("pm-ringkas").textContent = `Dijawab ${soal.length - belum} · Belum dijawab ${belum} · Ditandai ${tanda.size} · ✓ dijawab  ⚑ ditandai  · belum`;
+    document.querySelectorAll("#pm-review [data-f]").forEach((b) => b.classList.toggle("aktif", b.dataset.f === filterReview));
   };
 
   const selesai = async (habis = false) => {
@@ -1693,9 +1709,10 @@ async function halamanTryout() {
   const mulaiUjian = () => {
     el("layar-mulai").hidden = true;
     el("layar-ujian").hidden = false;
+    document.body.classList.add("pm-aktif");
+    window.scrollTo(0, 0);
     tampilSoal();
     // hitung dari jam dinding, bukan sisaDetik--: setInterval melambat saat tab di background
-    const totalDetik = TRY_MENIT * 60;
     const akhirMs = Date.now() + sisaDetik * 1000;
     const detak = () => {
       sisaDetik = Math.max(0, Math.ceil((akhirMs - Date.now()) / 1000));
@@ -1705,21 +1722,55 @@ async function halamanTryout() {
       t.textContent = `${m}:${d}`;
       t.classList.toggle("pet", sisaDetik <= 300);
       t.classList.toggle("kritis", sisaDetik <= 60);
-      el("t-sisa").style.width = `${(sisaDetik / totalDetik) * 100}%`;
-      if (sisaDetik <= 0) selesai(true);
+      if (sisaDetik <= 0) { el("pm-modal").hidden = true; document.body.classList.remove("pm-aktif"); selesai(true); }
     };
     detak();
     waktuId = setInterval(detak, 1000);
   };
 
+  // layar petunjuk: harus dicentang dulu
+  const setuju = el("pm-setuju");
+  if (setuju) { setuju.onchange = () => (el("mulai").disabled = !setuju.checked); }
+  else el("mulai").disabled = false;
   el("mulai").onclick = mulaiUjian;
-  el("t-lanjut").onclick = () => {
-    if (i < soal.length - 1) { i++; tampilSoal(); }
-    else selesai(false);
+
+  el("t-prev").onclick = () => { if (i > 0) { i--; tampilSoal(); } };
+  el("t-lanjut").onclick = () => { if (i < soal.length - 1) { i++; tampilSoal(); } };
+  el("t-mark").onchange = (e) => { if (e.target.checked) tanda.add(i); else tanda.delete(i); };
+  el("t-review").onclick = () => (mode === "review" ? tampilSoal() : tampilReview());
+  document.querySelectorAll("#pm-review [data-f]").forEach((b) => (b.onclick = () => { filterReview = b.dataset.f; tampilReview(); }));
+
+  // End Exam: selalu minta konfirmasi
+  el("t-akhir").onclick = () => {
+    const belum = jawaban.filter((x) => x == null).length;
+    el("pm-modal-teks").innerHTML = `Belum dijawab: <b>${belum}</b> · Ditandai: <b>${tanda.size}</b>.<br>Yakin mau mengakhiri ujian? Setelah ini jawaban tidak bisa diubah.`;
+    el("pm-modal").hidden = false;
   };
-  el("t-lewat").onclick = () => {
-    if (i < soal.length - 1) { i++; tampilSoal(); }
+  el("pm-batal").onclick = () => (el("pm-modal").hidden = true);
+  el("pm-ya").onclick = () => { el("pm-modal").hidden = true; document.body.classList.remove("pm-aktif"); selesai(false); };
+
+  // kalkulator layar sederhana
+  let ekspr = "";
+  const layarKalk = el("kalk-layar");
+  const hitungKalk = () => {
+    try {
+      if (!/^[0-9+\-*/.%() ]+$/.test(ekspr)) return "Error";
+      const v = Function(`"use strict";return (${ekspr.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)")})`)();
+      return String(Math.round(v * 1e9) / 1e9);
+    } catch (_) { return "Error"; }
   };
+  el("t-kalk").onclick = () => { el("pm-kalk").hidden = false; };
+  el("kalk-tutup").onclick = () => { el("pm-kalk").hidden = true; };
+  document.querySelectorAll("#pm-kalk [data-k]").forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === "C") ekspr = "";
+      else if (k === "⌫") ekspr = ekspr.slice(0, -1);
+      else if (k === "=") ekspr = ekspr ? hitungKalk() : "";
+      else { if (ekspr === "Error") ekspr = ""; ekspr += k; }
+      layarKalk.value = ekspr || "0";
+    };
+  });
 }
 
 /* ---------------- kata motivasi harian ---------------- */

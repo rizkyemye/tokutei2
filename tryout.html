@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Try out — 特定技能2号</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261227e">
+<link rel="stylesheet" href="aset/desain.css?v=20261227f">
 </head>
 <body data-page="tryout">
 <header class="atas">
@@ -32,32 +32,82 @@
       <p class="kecil" style="margin-top:12px">Waktu <b>60 menit</b> · mundur otomatis · boleh lewati &amp; kembali · <b>lulus jika ≥90% di tiap bagian</b> · kalkulator layar ada di sistem ujian asli.</p>
     </div>
 
-    <button id="mulai" class="tombol penuh" style="margin-top:16px">Mulai try out</button>
+    <div class="peti pm-petunjuk" style="margin-top:12px">
+      <p class="judul-bagian" style="margin:0 0 8px">Petunjuk (tampilan seperti ujian CBT / Prometric)</p>
+      <ul>
+        <li>Pilih <b>satu</b> jawaban per soal. Selama ujian tidak ada tanda benar/salah.</li>
+        <li><b>Previous / Next</b> untuk pindah soal. Centang <b>Mark</b> untuk menandai soal yang mau dicek lagi.</li>
+        <li><b>Review</b> menampilkan daftar semua soal (dijawab / belum / ditandai) dan bisa langsung loncat ke soal.</li>
+        <li><b>Calculator</b> tersedia di layar, seperti di sistem ujian asli.</li>
+        <li>Waktu habis = ujian otomatis selesai. <b>End Exam</b> meminta konfirmasi dulu.</li>
+      </ul>
+      <label class="pm-setuju"><input type="checkbox" id="pm-setuju"> Saya sudah membaca petunjuk dan siap memulai.</label>
+    </div>
+    <button id="mulai" class="tombol penuh" style="margin-top:16px" disabled>Mulai try out</button>
     <p class="kecil" id="catatan-terakhir" style="margin-top:12px"></p>
   </section>
 
-  <!-- layar ujian -->
-  <section id="layar-ujian" hidden>
-    <div class="tryout-bar">
-      <span class="tryout-nomor" id="t-nomor">1 / 70</span>
-      <span class="tryout-timer" id="t-timer" role="timer" aria-label="Sisa waktu">60:00</span>
-      <div class="bar-waktu" aria-hidden="true"><span id="t-sisa"></span></div>
+  <!-- layar ujian (gaya CBT / Prometric) -->
+  <section id="layar-ujian" class="pm" hidden>
+    <div class="pm-head">
+      <div class="pm-judul"><b>特定技能2号 宿泊</b><span>Practice Exam · <span data-nama></span></span></div>
+      <div class="pm-info">
+        <span>Time Remaining <b id="t-timer" class="tryout-timer pm-timer" role="timer" aria-label="Sisa waktu">60:00</b></span>
+        <span>Question <b id="t-nomor">1 of 70</b></span>
+      </div>
     </div>
-    <div class="bar-progres"><span id="t-baris"></span></div>
-
-    <div class="kartu-soal">
-      <p class="k-tipe kecil" id="t-bab"></p>
-      <p class="teks" id="t-soal"></p>
-      <img id="t-gambar" class="gambar-soal" alt="" hidden>
-      <div id="t-opsi" class="opsi-satu"></div>
+    <div class="pm-isi">
+      <div class="pm-mark"><label><input type="checkbox" id="t-mark"> <span>Mark</span></label><span class="pm-bab" id="t-bab"></span></div>
+      <div id="pm-soal-area">
+        <p class="pm-soal" id="t-soal"></p>
+        <img id="t-gambar" class="gambar-soal" alt="" hidden>
+        <div id="t-opsi" class="pm-opsi"></div>
+      </div>
+      <div id="pm-review" hidden>
+        <p class="pm-soal" style="font-weight:800">Review</p>
+        <div class="pm-filter">
+          <button class="pm-btn" data-f="semua">All</button>
+          <button class="pm-btn" data-f="belum">Unanswered</button>
+          <button class="pm-btn" data-f="tanda">Marked</button>
+        </div>
+        <div id="pm-grid" class="pm-grid"></div>
+        <p class="kecil" id="pm-ringkas"></p>
+      </div>
     </div>
-
-    <div class="tryout-aksi">
-      <button id="t-lewat" class="tombol garis">Lewati</button>
-      <button id="t-lanjut" class="tombol">Berikutnya</button>
+    <div class="pm-foot">
+      <button id="t-prev" class="pm-btn">◀ Previous</button>
+      <button id="t-lanjut" class="pm-btn">Next ▶</button>
+      <span class="pm-spasi"></span>
+      <button id="t-review" class="pm-btn">Review</button>
+      <button id="t-kalk" class="pm-btn">Calculator</button>
+      <button id="t-akhir" class="pm-btn pm-akhir">End Exam</button>
     </div>
-    <p class="kecil" id="t-status"></p>
   </section>
+
+  <div id="pm-modal" class="pm-modal" hidden>
+    <div class="pm-dialog">
+      <p class="pm-soal" style="font-weight:800;margin-top:0">End Exam</p>
+      <p id="pm-modal-teks"></p>
+      <div class="pm-modal-aksi">
+        <button id="pm-batal" class="pm-btn">No, kembali</button>
+        <button id="pm-ya" class="pm-btn pm-akhir">Yes, End Exam</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pm-kalk" class="pm-modal" hidden>
+    <div class="pm-dialog pm-kalkulator">
+      <input id="kalk-layar" value="0" readonly aria-label="Calculator">
+      <div class="kalk-grid">
+        <button data-k="C">C</button><button data-k="⌫">⌫</button><button data-k="%">%</button><button data-k="/">÷</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="*">×</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="-">−</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="+">+</button>
+        <button data-k="0">0</button><button data-k=".">.</button><button data-k="=" class="kalk-sama">=</button>
+      </div>
+      <button id="kalk-tutup" class="pm-btn" style="margin-top:10px;width:100%">Close</button>
+    </div>
+  </div>
 
   <!-- layar hasil -->
   <section id="layar-hasil" hidden>
@@ -75,7 +125,7 @@
   </section>
 </div>
 
-<script src="aset/konfig.js?v=20261227e"></script>
-<script type="module" src="aset/app.js?v=20261227e"></script>
+<script src="aset/konfig.js?v=20261227f"></script>
+<script type="module" src="aset/app.js?v=20261227f"></script>
 </body>
 </html>
