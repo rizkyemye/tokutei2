@@ -1,4 +1,5 @@
 -- Perbaikan soal おじぎ supaya sesuai buku teks 2号 (hal. 37, 38, 40) + sumber halaman.
+-- Butuh gambar baru di aset/img/ojigi/, jadi jalankan SETELAH situs terbaru tayang.
 -- 608, 616, 618, 620: jawaban/penjelasan lama bertentangan dengan buku. Aman diulang. Jalankan setelah ojigi-semua.sql.
 begin;
 update soal set pertanyaan='お客様と話しながらおじぎをするとき、正しいのはどれですか？', pilihan='["頭を下げたまま話し続ける", "お客様の顔を見て話し、その後におじぎをする", "おじぎの途中で顔だけ上げて話す", "話しながら手を振る"]'::jsonb, jawaban=1, penjelasan='お客様の顔を見ながら接客し、その後におじぎをします。頭を下げたまま話すのは失礼です。', pertanyaan_id='Mana yang benar saat berbicara dengan tamu dan membungkuk?', penjelasan_id='Bicara dulu sambil melihat wajah tamu, setelah itu baru membungkuk. Berbicara sambil kepala tertunduk itu tidak sopan.', kata='[{"k": "顔", "b": "かお", "a": "wajah"}, {"k": "接客", "b": "せっきゃく", "a": "melayani tamu"}, {"k": "その後", "b": "そのご", "a": "setelah itu"}]'::jsonb where kategori='宿泊分野' and bab='04 · おじぎ' and urutan=608;
@@ -13,6 +14,11 @@ update soal set sumber_pdf='2号', halaman=37, kalimat='肩の力を抜き、腹
 update soal set sumber_pdf='2号', halaman=38, kalimat='お客様の顔を見ながら接客し、その後におじぎをします。' where kategori='宿泊分野' and bab='04 · おじぎ' and urutan in (608,618);
 update soal set sumber_pdf='2号', halaman=40, kalimat='やむを得ず館内エレベーターを使用する際には、常にお客様を優先します。' where kategori='宿泊分野' and bab='04 · おじぎ' and urutan in (619);
 update soal set sumber_pdf='2号', halaman=40, kalimat='宿泊施設内でお客様をご案内する際には、2～3歩、左前方を、お客様の歩調に合わせながら歩きます。' where kategori='宿泊分野' and bab='04 · おじぎ' and urutan in (620);
+-- gambar baru (orang berjas). 615: pilihan 'tangan di depan' diganti 'tangan dilipat', karena menurut buku (hal. 37) pria juga boleh menumpuk tangan di depan.
+update soal set pertanyaan=replace(pertanyaan,'写真の中で','絵の中で') where kategori='宿泊分野' and bab='04 · おじぎ' and urutan between 610 and 613;
+update soal set pilihan_gambar='["aset/img/ojigi/salah-kepala-saja.png", "aset/img/ojigi/salah-lutut.png", "aset/img/ojigi/postur-benar.png", "aset/img/ojigi/salah-kantong.png"]'::jsonb, jawaban=2 where kategori='宿泊分野' and bab='04 · おじぎ' and urutan=613;
+update soal set pilihan_gambar='["aset/img/ojigi/wanita-tangan-depan.png", "aset/img/ojigi/wanita-tangan-samping.png", "aset/img/ojigi/wanita-tangan-kantong.png", "aset/img/ojigi/wanita-tangan-belakang.png"]'::jsonb, jawaban=0, penjelasan='両手は、腹よりやや下の位置で軽く重ねます。', penjelasan_id='Kedua tangan ditumpuk ringan di depan, sedikit di bawah perut.' where kategori='宿泊分野' and bab='04 · おじぎ' and urutan=614;
+update soal set pilihan_gambar='["aset/img/ojigi/tangan-samping.png", "aset/img/ojigi/tangan-silang.png", "aset/img/ojigi/tangan-kantong.png", "aset/img/ojigi/tangan-belakang.png"]'::jsonb, jawaban=0, penjelasan='男性は腕を体の横に自然に下ろします。前で軽く重ねてもかまいません。', penjelasan_id='Pria menurunkan lengan secara wajar di samping badan. Menumpuk tangan di depan juga boleh.' where kategori='宿泊分野' and bab='04 · おじぎ' and urutan=615;
 commit;
 -- harus 2 (= pilihan C: 話し終わってからおじぎする)
 select jawaban as kunci_618 from soal where kategori='宿泊分野' and bab='04 · おじぎ' and urutan=618;
