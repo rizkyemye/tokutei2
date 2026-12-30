@@ -12,6 +12,7 @@ Dijalankan manual di **Supabase → SQL Editor** (tempel isi file → Run). Semu
 | `soal-saya.sql`, `soal-saya-kategori.sql` | soal buatan sendiri (kategori, tipe isian) |
 | `soal-kasus.sql` | 20 soal 実技・ケース |
 | `ojigi-semua.sql` | 24 soal おじぎ (teks + bergambar) |
+| `perbaikan-ojigi.sql` | betulkan 4 soal おじぎ sesuai buku teks + sumber halaman (setelah `ojigi-semua.sql`) |
 | `bahas-semua.sql` | arti soal (Indonesia) + kosakata 1号 & 2号 |
 | `bahas-tambahan.sql` | arti soal (Indonesia) + kata kunci 40 soal awal yang belum ada di `bahas-semua.sql` |
 | `bulan1.sql` | **Program Januari (bulan 1)**: 31 hari, kosakata baru (hari 31–61) + progres boleh sampai hari 61 (sudah ikut di `jalankan-sekali.sql`) |
