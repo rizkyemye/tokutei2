@@ -263,11 +263,11 @@ details.grup[open] .kepala .panah { transform: rotate(180deg); }
 select.pilihan { appearance: none; padding: 12px; }
 select.pilihan::before { content: none; }
 
-.pilihan-gambar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; counter-reset: none; }
+.pilihan-gambar, #k-opsi.pilihan-gambar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; counter-reset: none; }
 .pilihan-gambar .opsi-gambar::before { content: none; }
 .pilihan-gambar .opsi-gambar { display: flex; align-items: center; justify-content: center; padding: 10px; min-height: 150px; background: var(--surface); border: 2px solid var(--rule); border-radius: var(--r-sm); cursor: pointer; transition: border-color .15s var(--ease), background .15s var(--ease); }
 .pilihan-gambar .opsi-gambar:hover { border-color: var(--rule-2); background: var(--brand-soft); }
-.pilihan-gambar .opsi-gambar img { width: 100%; height: 132px; object-fit: contain; }
+.pilihan-gambar .opsi-gambar img { width: 100%; height: auto; max-width: 240px; max-height: 240px; object-fit: contain; border-radius: var(--r-xs); }
 .gambar-soal { display: block; margin: 14px auto; max-width: 170px; max-height: 170px; }
 .baris-soal { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
 
@@ -686,7 +686,7 @@ button.pm-no { cursor: pointer; }
 .pm-pilih input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
 .pm-huruf { width: 16px; flex: none; color: #56606b; }
 .pm-teks { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; padding: 9px 16px; line-height: 1.5; background: #fff; border: 2px solid #33475c; }
-.pm-gbr { max-height: 120px; max-width: 100%; background: #fff; }
+.pm-gbr { max-height: 190px; max-width: 100%; background: #fff; }
 
 .pm-foot { background: var(--pm-tua); color: #fff; border-top: 4px solid var(--pm-hijau); display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 8px 14px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 .pm-spasi { flex: 1; }
