@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>練習 — 特定技能2号</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261230a">
+<link rel="stylesheet" href="aset/desain.css?v=20261230b">
 </head>
 <body data-page="latihan">
 <header class="atas">
@@ -48,6 +48,7 @@
       <span class="timer" id="k-timer" hidden></span>
     </div>
     <div class="bar-progres"><span id="k-baris"></span></div>
+    <div class="k-nav" data-k-nav="atas"></div>
     <div class="kartu-soal">
       <p class="kecil" id="k-tipe"></p>
       <p class="teks" id="k-tanya"></p>
@@ -56,7 +57,7 @@
       <div class="jelasin" id="k-jelasin" hidden></div>
       <div id="k-sumber"></div>
     </div>
-    <button class="tombol penuh" id="k-lanjut-soal" hidden style="margin-top:14px">次の問題 →</button>
+    <div class="k-nav" data-k-nav="bawah" hidden></div>
     <p class="kecil" id="k-antre"></p>
   </div>
 
@@ -66,10 +67,13 @@
     <p class="skor-besar" id="k-skor"></p>
     <p class="kecil" id="k-ringkas"></p>
     <div class="rincian" id="k-rincian"></div>
-    <a class="tombol penuh" href="hari.html" id="k-lanjut" style="margin-top:10px">この日の学習に戻る</a>
+    <div class="k-nav" style="margin:14px 0 4px">
+      <a class="tombol garis" href="app.html">ホームに戻る</a>
+      <a class="tombol" href="belajar.html" id="k-berikut">次の学習へ →</a>
+    </div>
   </div>
 </div>
-<script src="aset/konfig.js?v=20261230a"></script>
-<script type="module" src="aset/app.js?v=20261230a"></script>
+<script src="aset/konfig.js?v=20261230b"></script>
+<script type="module" src="aset/app.js?v=20261230b"></script>
 </body>
 </html>
