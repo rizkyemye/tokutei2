@@ -16,6 +16,7 @@ Dijalankan manual di **Supabase → SQL Editor** (tempel isi file → Run). Semu
 | `hapus-ojigi-tanpa-sumber.sql` | hapus 6 soal おじぎ yang tidak ada di buku teks (untuk database yang sudah terisi) |
 | `bahas-semua.sql` | arti soal (Indonesia) + kosakata 1号 & 2号 |
 | `bahas-tambahan.sql` | arti soal (Indonesia) + kata kunci 40 soal awal yang belum ada di `bahas-semua.sql` |
+| `alasan-dan-kata.sql` | alasan tiap pilihan salah (`soal.alasan`) + tabel `kata_saya` (単語帳). Jalankan paling akhir, dan ulangi kalau soal ditambah |
 | `bulan1.sql` | **Program Januari (bulan 1)**: 31 hari, kosakata baru (hari 31–61) + progres boleh sampai hari 61 (sudah ikut di `jalankan-sekali.sql`) |
 | `senmon-yougo.sql` | 53 soal 専門用語 |
 | `soal-bulan-01.sql` | 34 soal Bulan 1 (lebih sulit) |

@@ -801,104 +801,401 @@ async function halamanKuis() {
   ).map((x) => (saya ? x : kocokOpsi(x))); // soal buatan sendiri: urutan pilihan sesuai yang kamu tulis
 
   el("info-kuis").textContent = `全${data.length}問、1問ずつ表示します`;
-  let i = 0, benar = 0, mulaiMs = 0, kunci = false;
-  const rincian = [];
+  await jalankanSoal({
+    data, saya,
+    saatJawab: (s, tepat) => { // soal_id merujuk tabel soal, bukan soal_saya; di mode review sudah ada di daftar
+      if (!tepat && sesi && !saya && !salahMode) return db.from("salah").insert({ user_id: sesi.user.id, soal_id: s.id });
+    },
+    selesai: async ({ rincian, benar, totalMs }) => {
+      el("arena").hidden = true;
+      el("hasil").hidden = false;
+      el("skor").textContent = `${benar}/${data.length}`;
+      el("ringkas").innerHTML = ringkasHasil(benar, data.length, totalMs);
+      el("rincian").innerHTML = rincian.map(barisHasil).join("");
+      await db.from("nilai").insert({ user_id: sesi.user.id, skor: benar, total: data.length });
+    },
+  });
+}
+
+/* ---------------- mesin soal: dipakai kuis dan latihan harian ---------------- */
+// Satu soal satu layar, bisa kembali ke soal sebelumnya (jawaban lama tampil, tidak bisa diubah).
+// saatJawab(soal, tepat) dipanggil sekali per soal; selesai({rincian, benar, totalMs}) di akhir.
+async function jalankanSoal({ data, saya = false, saatJawab, selesai }) {
+  await muatKataTersimpan();
+  const hasil = new Array(data.length).fill(null); // { j, teks, ms, tepat }
+  const simpanan = [];
+  let i = 0, mulaiMs = 0, tamat = false;
+
+  // tombol di atas soal (langsung lanjut tanpa baca pembahasan) dan di bawah pembahasan
+  const nav = [...document.querySelectorAll("[data-k-nav]")].map((kotak) => {
+    kotak.innerHTML = `<button type="button" class="tombol garis">← 前の問題</button><button type="button" class="tombol">次の問題 →</button>`;
+    const [mundur, maju] = kotak.children;
+    mundur.onclick = () => pindah(-1);
+    maju.onclick = () => pindah(1);
+    return { kotak, mundur, maju };
+  });
+  const segarkanNav = () => nav.forEach(({ kotak, mundur, maju }) => {
+    if (kotak.dataset.kNav === "bawah") kotak.hidden = !hasil[i];
+    mundur.disabled = i === 0;
+    maju.disabled = !hasil[i];
+    maju.textContent = i + 1 < data.length ? "次の問題 →" : "結果を見る →";
+  });
+
+  const alat = document.createElement("div");
+  alat.className = "k-alat";
+  alat.innerHTML = `<button type="button" class="aksi">＋ 単語を保存</button><button type="button" class="aksi">電卓</button>`;
+  el("k-opsi").before(alat);
+  alat.children[0].onclick = () => bukaSimpanKata(data[i]);
+  alat.children[1].onclick = bukaKalkulator;
+
+  async function pindah(arah) {
+    if (tamat || (arah > 0 && !hasil[i])) return;
+    if (i + arah >= data.length) {
+      tamat = true;
+      await Promise.allSettled(simpanan);
+      const rincian = data.map((s, n) => ({ no: n + 1, tanya: s.pertanyaan, benar: hasil[n].tepat, ms: hasil[n].ms,
+        jawab: s.tipe === "isian" ? hasil[n].teks : teksOpsi(s, hasil[n].j),
+        kunci: s.tipe === "isian" ? s.jawaban_teks : teksOpsi(s, s.jawaban),
+        alasan: hasil[n].tepat ? "" : alasanSalah(s, hasil[n].j) }));
+      await selesai({ rincian, benar: hasil.filter((h) => h.tepat).length, totalMs: hasil.reduce((a, h) => a + h.ms, 0) });
+      window.scrollTo(0, 0);
+      return;
+    }
+    i = Math.max(0, i + arah);
+    tampil();
+    document.querySelector(".baris-soal").scrollIntoView({ block: "start" });
+  }
 
   function tampil() {
-    const s = data[i];
-    kunci = false;
+    const s = data[i], sudah = hasil[i];
     el("k-hitung").textContent = `${i + 1} / ${data.length}`;
-    el("k-baris").style.width = `${Math.round((i / data.length) * 100)}%`;
-    el("k-tipe").textContent = jp(s.kategori);
+    el("k-tipe").textContent = jp(s.bab || s.kategori);
     el("k-tanya").textContent = s.pertanyaan;
+    alat.children[1].hidden = !soalHitungan(s);
 
-    const g = el("k-gambar");
-    const pakaiGambarOpsi = !!(s.pilihan_gambar && s.pilihan_gambar.length);
-    if (s.gambar && !pakaiGambarOpsi) { g.src = s.gambar; g.hidden = false; }
+    const g = el("k-gambar"), gambarOpsi = s.pilihan_gambar && s.pilihan_gambar.length ? s.pilihan_gambar : null;
+    if (s.gambar && !gambarOpsi) { g.src = s.gambar; g.hidden = false; }
     else { g.hidden = true; g.removeAttribute("src"); }
 
     const opsi = el("k-opsi");
     if (s.tipe === "isian") {
       opsi.className = "opsi-isian";
       opsi.innerHTML = `<form class="isian-form" autocomplete="off"><input type="text" id="k-isian" maxlength="300" placeholder="答えを入力" required aria-label="答え"><button type="submit" class="tombol penuh">答え合わせ</button></form>`;
-      opsi.querySelector("form").onsubmit = (ev) => { ev.preventDefault(); jawab(s, null, null, el("k-isian").value); };
-      el("k-isian").focus();
-    } else if (s.pilihan_gambar && s.pilihan_gambar.length) {
+      opsi.querySelector("form").onsubmit = (ev) => { ev.preventDefault(); jawab(null, el("k-isian").value); };
+      if (sudah) el("k-isian").value = sudah.teks; else el("k-isian").focus({ preventScroll: true });
+    } else if (gambarOpsi) {
       opsi.className = "pilihan-gambar";
-      opsi.innerHTML = s.pilihan_gambar.map((g2, j) =>
+      opsi.innerHTML = gambarOpsi.map((g2, j) =>
         `<button class="pilihan opsi-gambar" data-j="${j}" aria-label="選択肢${j + 1}"><img src="${g2}" alt=""></button>`).join("");
     } else {
       opsi.className = "opsi-satu";
       // teks soal buatan user di-escape; soal bank berasal dari SQL kita sendiri
       opsi.innerHTML = s.pilihan.map((p, j) => `<button class="pilihan" data-j="${j}">${saya ? esc2(p) : p}</button>`).join("");
     }
-    opsi.querySelectorAll(".pilihan").forEach((b) => (b.onclick = () => jawab(s, Number(b.dataset.j), b)));
+    opsi.querySelectorAll(".pilihan").forEach((b) => (b.onclick = () => jawab(Number(b.dataset.j))));
 
-    const jel = el("k-jelasin");
-    jel.hidden = true;
-    jel.dataset.bahas = panelBahas(s);
+    // penjelasan & sumber disembunyikan sampai soal dijawab
+    el("k-jelasin").hidden = true;
     el("k-sumber").innerHTML = panelSumber(s);
-    el("k-lanjut").hidden = true;
+    if (sudah) tampilJawaban();
+    el("k-baris").style.width = `${Math.round((hasil.filter(Boolean).length / data.length) * 100)}%`;
+    if (el("k-antre")) el("k-antre").textContent = `残り${data.length - i - 1}問`;
+    segarkanNav();
     mulaiMs = performance.now();
   }
 
-  async function jawab(s, j, tombol, teks = "") {
-    if (kunci) return;
-    kunci = true;
-    const ms = performance.now() - mulaiMs;
-    const isian = s.tipe === "isian";
-    const tepat = isian ? normIsian(teks) === normIsian(s.jawaban_teks) : j === s.jawaban;
-    const semua = el("k-opsi").querySelectorAll(".pilihan");
+  function tampilJawaban() {
+    const s = data[i], { j, tepat } = hasil[i], isian = s.tipe === "isian", opsi = el("k-opsi");
     if (isian) {
-      const f = el("k-isian");
-      f.disabled = true;
-      f.classList.add(tepat ? "benar" : "salah");
-      el("k-opsi").querySelector("button").disabled = true;
+      el("k-isian").disabled = true;
+      el("k-isian").classList.add(tepat ? "benar" : "salah");
+      opsi.querySelector("button").disabled = true;
     } else {
-      tombol.classList.add(tepat ? "benar" : "salah");
-      if (!tepat) semua[s.jawaban]?.classList.add("benar");
-      semua.forEach((b) => (b.disabled = true));
+      opsi.querySelectorAll(".pilihan").forEach((b, n) => {
+        b.disabled = true;
+        if (n === s.jawaban) b.classList.add("benar");
+        else if (n === j) b.classList.add("salah");
+      });
+      tandaOpsi(opsi, s.jawaban, j);
     }
-
-    if (tepat) benar++;
-    else if (sesi && !saya && !salahMode) await db.from("salah").insert({ user_id: sesi.user.id, soal_id: s.id }); // soal_id merujuk tabel soal, bukan soal_saya; di mode review sudah ada di daftar
-
-    const jelEl = el("k-jelasin");
-    const nada = tepat
+    const alasan = tepat ? "" : alasanSalah(s, j);
+    const pilihanku = !isian && !(s.pilihan_gambar && s.pilihan_gambar.length) ? `「${esc2(s.pilihan[j])}」` : "選んだ答え";
+    el("k-jelasin").innerHTML = (tepat
       ? '<p class="status-jawab ok">✓ 正解</p>'
-      : `<p class="status-jawab no">✗ 不正解　正解は ${isian ? "<b>" + esc2(s.jawaban_teks) + "</b>" : hurufOpsi(s, s.jawaban)}</p>`;
-    jelEl.innerHTML = nada + (jelEl.dataset.bahas || panelBahas(s));
-    jelEl.hidden = false;
-    if (!isian) tandaOpsi(el("k-opsi"), s.jawaban, j);
+      : `<p class="status-jawab no">✗ 不正解　正解は ${isian ? "<b>" + esc2(s.jawaban_teks) + "</b>" : hurufOpsi(s, s.jawaban)}</p>`)
+      + (alasan ? `<div class="k-alasan"><p class="bh-lbl">${pilihanku}が違う理由</p><p class="bh-id" lang="id">${esc2(alasan)}</p></div>` : "")
+      + panelBahas(s);
+    el("k-jelasin").hidden = false;
     const panel = el("k-sumber").querySelector(".sumber");
     if (panel) panel.hidden = false;
-
-    const pnJ = el("k-sumber").querySelector(".sumber");
-    if (pnJ) pnJ.hidden = false;
-    rincian.push({ no: i + 1, tanya: s.pertanyaan, benar: tepat, ms,
-      jawab: isian ? teks : teksOpsi(s, j), kunci: isian ? s.jawaban_teks : teksOpsi(s, s.jawaban) });
-    el("k-hitung").textContent = `${i + 1} / ${data.length}`;
-    el("k-baris").style.width = `${Math.round(((i + 1) / data.length) * 100)}%`;
-
-    const lanjut = el("k-lanjut");
-    lanjut.hidden = false;
-    lanjut.textContent = i + 1 < data.length ? "次の問題 →" : "結果を見る →";
   }
 
-  el("k-lanjut").onclick = async () => {
-    i++;
-    if (i < data.length) return tampil();
-    el("arena").hidden = true;
-    el("hasil").hidden = false;
-    el("skor").textContent = `${benar}/${data.length}`;
-    const totalMs = rincian.reduce((a2, r) => a2 + r.ms, 0);
-    el("ringkas").innerHTML = `<b class="ok">正解 ${benar}</b>　<b class="bad">不正解 ${data.length - benar}</b>` +
-      `<br>1問あたり平均 ${(totalMs / Math.max(rincian.length, 1) / 1000).toFixed(1)}秒`;
-    el("rincian").innerHTML = rincian.map(barisHasil).join("");
-    await db.from("nilai").insert({ user_id: sesi.user.id, skor: benar, total: data.length });
-  };
+  function jawab(j, teks = "") {
+    if (hasil[i]) return;
+    const s = data[i];
+    const tepat = s.tipe === "isian" ? normIsian(teks) === normIsian(s.jawaban_teks) : j === s.jawaban;
+    hasil[i] = { j, teks, tepat, ms: performance.now() - mulaiMs };
+    tampilJawaban();
+    el("k-baris").style.width = `${Math.round((hasil.filter(Boolean).length / data.length) * 100)}%`;
+    segarkanNav();
+    simpanan.push(Promise.resolve(saatJawab(s, tepat))); // jalan di belakang, layar tidak menunggu
+  }
 
   tampil();
+}
+
+const ringkasHasil = (benar, total, ms) => `<b class="ok">正解 ${benar}</b>　<b class="bad">不正解 ${total - benar}</b>` +
+  `<br>1問あたり平均 ${(ms / Math.max(total, 1) / 1000).toFixed(1)}秒`;
+
+// kolom soal.alasan: {"teks pilihan": "kenapa salah"}; soal bergambar tanpa teks memakai alamat gambarnya (db/alasan-dan-kata.sql)
+const alasanSalah = (s, j) => (j == null || !s.alasan ? "" : s.alasan[(s.pilihan || [])[j]] || s.alasan[(s.pilihan_gambar || [])[j]] || "");
+
+// soal hitungan: menyebut minimal dua angka bersatuan dan menanyakan "いくつ / いくら"
+const soalHitungan = (s) => /いくつ|いくら/.test(s.pertanyaan || "") && ((s.pertanyaan || "").match(/[\d０-９][\d０-９,，]*\s*(?:室|円|万円|人|泊|%|％)/g) || []).length >= 2;
+
+/* ---------------- kalkulator (soal hitungan + try out) ---------------- */
+function bukaKalkulator() {
+  let m = el("pm-kalk");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "pm-kalk";
+    m.className = "pm-modal";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-modal", "true");
+    m.setAttribute("aria-label", "電卓");
+    const tombol = [["C", "C"], ["⌫", "⌫"], ["%", "%"], ["/", "÷"], "7", "8", "9", ["*", "×"], "4", "5", "6", ["-", "−"], "1", "2", "3", ["+", "+"], "0", ".", ["=", "="]];
+    m.innerHTML = `<div class="pm-dialog pm-kalkulator">
+      <input id="kalk-layar" value="0" readonly aria-label="電卓">
+      <div class="kalk-grid">${tombol.map((x) => { const [k, l] = Array.isArray(x) ? x : [x, x]; return `<button type="button" data-k="${k}"${k === "=" ? ' class="kalk-sama"' : ""}>${l}</button>`; }).join("")}</div>
+      <button type="button" id="kalk-tutup" class="pm-btn" style="margin-top:10px;width:100%">閉じる</button></div>`;
+    document.body.appendChild(m);
+    let ekspr = "";
+    const hitung = () => {
+      try {
+        if (!/^[0-9+\-*/.% ]+$/.test(ekspr)) return "Error";
+        const v = Function(`"use strict";return (${ekspr.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)")})`)();
+        return Number.isFinite(v) ? String(Math.round(v * 1e9) / 1e9) : "Error";
+      } catch (_) { return "Error"; }
+    };
+    const tekan = (k) => {
+      if (ekspr === "Error") ekspr = "";
+      if (k === "C") ekspr = "";
+      else if (k === "⌫") ekspr = ekspr.slice(0, -1);
+      else if (k === "=") ekspr = ekspr ? hitung() : "";
+      else ekspr += k;
+      el("kalk-layar").value = ekspr.replace(/\*/g, "×").replace(/\//g, "÷") || "0";
+    };
+    const tutup = () => { m.hidden = true; m.asal?.focus(); };
+    m.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => tekan(b.dataset.k)));
+    el("kalk-tutup").onclick = tutup;
+    m.onclick = (e) => { if (e.target === m) tutup(); };
+    // bisa diketik dari keyboard laptop
+    m.onkeydown = (e) => {
+      if (e.key === "Escape") return tutup();
+      const k = { Enter: "=", Backspace: "⌫", Delete: "C" }[e.key] || (/^[0-9+\-*/.%=]$/.test(e.key) ? e.key : "");
+      if (!k || (e.key === "Enter" && e.target.id === "kalk-tutup")) return;
+      e.preventDefault();
+      tekan(k);
+    };
+  }
+  m.asal = document.activeElement;
+  m.hidden = false;
+  el("kalk-layar").focus();
+}
+
+/* ---------------- simpan kata ke 単語帳 (tabel kata_saya, db/alasan-dan-kata.sql) ---------------- */
+let kataTersimpan = new Set();
+async function muatKataTersimpan() {
+  try {
+    const { data } = await db.from("kata_saya").select("kata");
+    kataTersimpan = new Set((data || []).map((k) => k.kata));
+  } catch (_) {}
+}
+async function simpanKata({ kata, kana, arti, contoh }) {
+  const uid = (await db.auth.getSession()).data.session?.user.id;
+  const { error } = await db.from("kata_saya").upsert(
+    { user_id: uid, kata, kana: kana || null, arti: arti || null, contoh: contoh || null, hafal: false },
+    { onConflict: "user_id,kata" });
+  if (error) throw error;
+  kataTersimpan.add(kata);
+  document.querySelectorAll("[data-simpan-kata]").forEach((b) => { if (JSON.parse(b.dataset.simpanKata).kata === kata) tandaiTersimpan(b); });
+}
+const tandaiTersimpan = (b) => { b.textContent = "★ 保存済み"; b.disabled = true; };
+const tombolSimpanKata = (kata, kana, arti, contoh) => (kataTersimpan.has(kata)
+  ? '<button type="button" class="bh-simpan" disabled>★ 保存済み</button>'
+  : `<button type="button" class="bh-simpan" data-simpan-kata="${esc2(JSON.stringify({ kata, kana, arti, contoh }))}">☆ 保存</button>`);
+document.addEventListener("click", async (e) => { // ☆ di daftar キーワード: simpan sekali ketuk
+  const b = e.target.closest("[data-simpan-kata]");
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  try { await simpanKata(JSON.parse(b.dataset.simpanKata)); }
+  catch (_) { b.disabled = false; b.textContent = "保存できません"; }
+});
+
+// potong kalimat jadi kata-kata yang bisa diketuk
+const potongKata = (teks) => {
+  if (typeof Intl.Segmenter !== "function") return [...teks].map((x) => ({ t: x, kata: /[\p{L}\p{N}]/u.test(x) }));
+  return [...new Intl.Segmenter("ja", { granularity: "word" }).segment(teks)].map((x) => ({ t: x.segment, kata: !!x.isWordLike }));
+};
+
+let dialogKata = null;
+// s = soal (kata dipilih dari soal/pilihannya); isi = kata yang sudah tersimpan (mode ubah)
+function bukaSimpanKata(s, isi = null, sesudah = null) {
+  if (!dialogKata) {
+    dialogKata = document.createElement("dialog");
+    dialogKata.className = "koreksi kt-dialog";
+    dialogKata.innerHTML = `<form method="dialog" class="kr-form">
+      <div class="sw-kepala"><b></b><button type="button" class="sw-tutup" aria-label="閉じる">×</button></div>
+      <div class="kt-pilih"><p class="kecil">覚えたい単語をタップしてください。となりの言葉もタップすると、つながります。</p><div class="kt-teks"></div></div>
+      <label for="kt-f-kata">単語</label><input type="text" id="kt-f-kata" maxlength="100" required autocomplete="off">
+      <label for="kt-f-kana">読み方</label><input type="text" id="kt-f-kana" maxlength="200" autocomplete="off">
+      <label for="kt-f-arti">意味（インドネシア語）</label><input type="text" id="kt-f-arti" maxlength="500" autocomplete="off" lang="id">
+      <p class="kecil kt-pesan" role="status"></p>
+      <div class="sw-aksi"><button type="button" class="tombol garis kt-batal">閉じる</button><button type="submit" class="tombol">保存</button></div></form>`;
+    document.body.appendChild(dialogKata);
+    dialogKata.querySelector(".sw-tutup").onclick = dialogKata.querySelector(".kt-batal").onclick = () => dialogKata.close();
+    dialogKata.addEventListener("click", (e) => { if (e.target === dialogKata) dialogKata.close(); });
+  }
+  const d = dialogKata, fK = d.querySelector("#kt-f-kata"), fB = d.querySelector("#kt-f-kana"), fA = d.querySelector("#kt-f-arti");
+  const pesan = (x, jenis = "") => { const p = d.querySelector(".kt-pesan"); p.textContent = x; p.className = "kecil kt-pesan " + jenis; };
+  d.querySelector(".sw-kepala b").textContent = isi ? "単語を編集" : "単語を保存";
+  d.setAttribute("aria-label", isi ? "単語を編集" : "単語を保存");
+  d.querySelector(".kt-pilih").hidden = !s;
+  fK.value = isi?.kata || ""; fB.value = isi?.kana || ""; fA.value = isi?.arti || "";
+  fK.readOnly = !!isi;
+  pesan("");
+
+  // cari bacaan + arti: kata kunci soal ini dulu, lalu kosakata program
+  let nomorCari = 0;
+  const cari = async () => {
+    const kata = fK.value.trim(), nomor = ++nomorCari;
+    fB.value = fA.value = "";
+    pesan("");
+    if (!kata) return;
+    const lokal = daftarKata(s).find((k) => (k.k || k.kanji) === kata);
+    let ketemu = lokal && { kana: lokal.b || lokal.kana, arti: lokal.a || lokal.arti };
+    if (!ketemu) {
+      try { ketemu = (await db.from("kosakata").select("kana,arti").eq("kanji", kata).limit(1)).data?.[0]; } catch (_) {}
+    }
+    if (nomor !== nomorCari) return; // sudah pilih kata lain
+    if (ketemu) { fB.value ||= ketemu.kana || ""; fA.value ||= ketemu.arti || ""; }
+    else pesan("辞書にない単語です。読み方と意味は自分で入力するか、空欄のまま保存できます。");
+  };
+  fK.onchange = () => { if (!isi) cari(); };
+
+  if (s) {
+    const baris = [s.pertanyaan, ...(s.pilihan_gambar && s.pilihan_gambar.length ? [] : s.pilihan || [])];
+    const kotak = d.querySelector(".kt-teks");
+    kotak.innerHTML = baris.map((b, n) => `<p>${potongKata(String(b)).map((x) =>
+      x.kata ? `<button type="button" class="kt-tok" data-b="${n}" aria-pressed="false">${esc2(x.t)}</button>` : esc2(x.t)).join("")}</p>`).join("");
+    let pilih = null; // { el pertama, el terakhir } dalam satu baris
+    kotak.onclick = (e) => {
+      const tk = e.target.closest(".kt-tok");
+      if (!tk) return;
+      const semua = [...tk.parentElement.childNodes], n = semua.indexOf(tk);
+      if (pilih && pilih.p === tk.parentElement && n === pilih.b + 1) pilih.b = n;
+      else if (pilih && pilih.p === tk.parentElement && n === pilih.a - 1) pilih.a = n;
+      else if (pilih && pilih.p === tk.parentElement && n === pilih.a && n === pilih.b) pilih = null;
+      else pilih = { p: tk.parentElement, a: n, b: n };
+      kotak.querySelectorAll(".kt-tok").forEach((x) => x.setAttribute("aria-pressed", "false"));
+      fK.value = "";
+      if (pilih) semua.slice(pilih.a, pilih.b + 1).forEach((x) => { x.setAttribute?.("aria-pressed", "true"); fK.value += x.textContent; });
+      cari();
+    };
+  }
+  d.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const kata = fK.value.trim();
+    if (!kata) return pesan("単語を選んでください。", "salah");
+    const b = d.querySelector('[type="submit"]');
+    b.disabled = true;
+    try {
+      if (isi) {
+        const { error } = await db.from("kata_saya").update({ kana: fB.value.trim() || null, arti: fA.value.trim() || null }).eq("id", isi.id);
+        if (error) throw error;
+        d.close();
+      } else {
+        await simpanKata({ kata, kana: fB.value.trim(), arti: fA.value.trim(), contoh: s?.pertanyaan });
+        pesan(`「${kata}」を単語帳に保存しました。`, "ok");
+      }
+      sesudah?.();
+    } catch (err) { pesan("保存できませんでした：" + (err.message || err), "salah"); }
+    finally { b.disabled = false; }
+  };
+  d.showModal();
+}
+
+/* ---------------- 単語帳: kartu dari kata yang disimpan ---------------- */
+async function halamanKata() {
+  if (!(await pastikanMasuk())) return;
+  let semua = [], antre = [], saring = "belum";
+  const kartu = el("kt-kartu");
+
+  const gambarKartu = () => {
+    const k = antre[0];
+    el("kt-main").hidden = !k;
+    el("kt-habis").hidden = !!k;
+    if (!k) {
+      const belum = semua.filter((x) => !x.hafal).length;
+      el("kt-habis-teks").textContent = belum || saring === "semua" ? "カードをすべて見ました。" : "すべての単語を覚えました。";
+      return;
+    }
+    kartu.classList.remove("terbuka");
+    el("kt-kanji").textContent = k.kata;
+    el("kt-kana").textContent = k.kana || "";
+    el("kt-arti").textContent = k.arti || "（意味は未入力）";
+    el("kt-contoh").textContent = k.contoh || "";
+    el("kt-hitung").textContent = `残り${antre.length}枚`;
+  };
+  const isiAntre = () => { antre = acakArr(semua.filter((k) => saring === "semua" || !k.hafal)); gambarKartu(); };
+  const gambarDaftar = () => {
+    const ada = semua.length > 0;
+    el("kt-latihan").hidden = el("kt-bagian-daftar").hidden = !ada;
+    el("kt-kosong").hidden = ada;
+    document.querySelectorAll("[data-saring]").forEach((b) => {
+      const n = b.dataset.saring === "semua" ? semua.length : semua.filter((k) => !k.hafal).length;
+      b.textContent = `${b.dataset.saring === "semua" ? "すべて" : "まだ覚えていない"}（${n}）`;
+      b.classList.toggle("utama", b.dataset.saring === saring);
+      b.setAttribute("aria-pressed", String(b.dataset.saring === saring));
+    });
+    el("kt-daftar").innerHTML = semua.map((k) => `<div class="ss-item"><div class="ss-isi">
+        <p class="ss-tanya">${esc2(k.kata)}${k.kana ? ` <span class="bh-kana">${esc2(k.kana)}</span>` : ""}${k.hafal ? ' <span class="chip ok">覚えた</span>' : ""}</p>
+        <p class="kecil" lang="id">${esc2(k.arti || "")}</p></div>
+        <button type="button" class="aksi ghost" data-ubah="${k.id}">編集</button>
+        <button type="button" class="aksi ghost" data-hapus="${k.id}">削除</button></div>`).join("");
+  };
+  const muat = async () => {
+    const { data, error } = await db.from("kata_saya").select("*").order("dibuat", { ascending: false });
+    if (error) return kabar("単語帳を読み込めませんでした（db/alasan-dan-kata.sql を実行してください）：" + error.message);
+    semua = data || [];
+    gambarDaftar();
+    isiAntre();
+  };
+  const nilai = async (hafal) => {
+    const k = antre.shift();
+    if (!hafal) antre.push(k); // belum hafal: muncul lagi di akhir
+    if (k.hafal !== hafal) {
+      k.hafal = hafal;
+      gambarDaftar();
+      const { error } = await db.from("kata_saya").update({ hafal }).eq("id", k.id);
+      if (error) kabar("保存できませんでした：" + error.message);
+    }
+    gambarKartu();
+  };
+  kartu.onclick = () => kartu.classList.toggle("terbuka");
+  el("kt-hafal").onclick = () => nilai(true);
+  el("kt-belum").onclick = () => nilai(false);
+  el("kt-ulang").onclick = () => { if (!semua.some((k) => !k.hafal)) saring = "semua"; gambarDaftar(); isiAntre(); };
+  document.querySelectorAll("[data-saring]").forEach((b) => (b.onclick = () => { saring = b.dataset.saring; gambarDaftar(); isiAntre(); }));
+  el("kt-daftar").onclick = async (e) => {
+    const ubah = e.target.closest("[data-ubah]")?.dataset.ubah, hapus = e.target.closest("[data-hapus]")?.dataset.hapus;
+    if (ubah) return bukaSimpanKata(null, semua.find((k) => String(k.id) === ubah), muat);
+    if (!hapus || !confirm("この単語を削除しますか？")) return;
+    const { error } = await db.from("kata_saya").delete().eq("id", hapus);
+    if (error) return kabar("削除できませんでした：" + error.message);
+    muat();
+  };
+  muat();
 }
 
 /* ---------------- flashcard kosakata ---------------- */
@@ -981,7 +1278,8 @@ function teksOpsi(s, j) {
 function barisHasil(r) {
   const detik = r.ms != null ? `<span class="waktu">${(r.ms / 1000).toFixed(1)}秒</span>` : "";
   const koreksi = r.benar ? "" : `<small class="koreksi-salah">あなたの答え：<b>${esc2(r.jawab || "未解答")}</b></small>
-      <small class="koreksi-benar">正解：<b>${esc2(r.kunci)}</b></small>`;
+      <small class="koreksi-benar">正解：<b>${esc2(r.kunci)}</b></small>${r.alasan ? `
+      <small class="koreksi-alasan" lang="id">${esc2(r.alasan)}</small>` : ""}`;
   return `<div class="baris-rincian detail${r.benar ? "" : " lewat"}">
     <span class="no">${r.no}</span>
     <span class="kata-penuh">${esc2(r.tanya)}${koreksi}</span>${detik}
@@ -1005,16 +1303,20 @@ function tandaOpsi(wadah, benarIdx, dipilih) {
   });
 }
 
+function daftarKata(s) {
+  if (Array.isArray(s?.kata)) return s.kata;
+  try { const v = JSON.parse(s?.kata || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+
 function panelBahas(s) {
-  const kata = Array.isArray(s.kata) ? s.kata : (typeof s.kata === "string" ? (() => {
-    try { const v = JSON.parse(s.kata); return Array.isArray(v) ? v : []; } catch { return []; }
-  })() : []);
+  const kata = daftarKata(s);
   const blokKata = kata.length
     ? `<p class="bh-lbl">キーワード</p>
        <ul class="bh-kata">${kata.map((k) =>
         `<li><b class="bh-kanji">${esc2(k.k || k.kanji || "")}</b>
          <span class="bh-kana">${esc2(k.b || k.kana || "")}</span>
-         <span class="bh-arti" lang="id">${esc2(k.a || k.arti || "")}</span></li>`).join("")}</ul>`
+         <span class="bh-arti" lang="id">${esc2(k.a || k.arti || "")}</span>
+         ${tombolSimpanKata(k.k || k.kanji || "", k.b || k.kana || "", k.a || k.arti || "", s.pertanyaan)}</li>`).join("")}</ul>`
     : "";
   const idSoal = s.pertanyaan_id
     ? `<p class="bh-id" lang="id">${esc2(s.pertanyaan_id)}</p>` : "";
@@ -1122,10 +1424,14 @@ async function halamanReview() {
         ${r.soal.penjelasan_id ? `<p class="bh-id" lang="id">${esc2(r.soal.penjelasan_id)}</p>` : ""}
         ${panelSumber(r.soal).replace('class="sumber" hidden','class="sumber"')}
         <button class="tombol garis" data-hapus="${r.id}" style="margin-top:10px;min-height:36px;padding:6px 12px;font-size:13px">理解した</button>
+        <button class="tombol garis" data-kata-dari="${r.id}" style="margin-top:10px;min-height:36px;padding:6px 12px;font-size:13px">＋ 単語を保存</button>
       </div>`
     )
     .join("");
 
+  el("daftar").querySelectorAll("[data-kata-dari]").forEach((b) => {
+    b.onclick = () => bukaSimpanKata(unik.find((r) => String(r.id) === b.dataset.kataDari).soal);
+  });
   el("daftar").querySelectorAll("[data-hapus]").forEach((b) => {
     b.onclick = async () => {
       await db.from("salah").delete().eq("id", Number(b.dataset.hapus));
@@ -1370,7 +1676,6 @@ async function sesiSoal(n, jenis, kata) {
     ? "40問（今日30問＋前日の復習10問）"
     : "1号・2号の問題からランダムに15問";
   el("kuis").hidden = false;
-  el("k-lanjut-soal").hidden = false;
 
   // bank soal: 1号 dan 2号 digabung jadi satu (level kosakata hari ini tidak lagi menentukan soalnya).
   // Hari piktogram tetap memakai bank piktogram sendiri.
@@ -1444,97 +1749,37 @@ async function sesiSoal(n, jenis, kata) {
   }
   daftar = daftar.map(kocokOpsi);
   const ses = (await db.auth.getSession()).data.session;
-  let i = 0, benar = 0, mulaiMs = 0, kunciJawab = false;
-  const rincian = [];
-
-  function tampil() {
-    const s = daftar[i];
-    kunciJawab = false;
-    el("k-hitung").textContent = `${i + 1} / ${daftar.length}`;
-    el("k-baris").style.width = `${Math.round((i / daftar.length) * 100)}%`;
-    el("k-tipe").textContent = jp(s.bab || s.kategori);
-    el("k-tanya").textContent = s.pertanyaan;
-
-    const g = el("k-gambar");
-    const pakaiGambar = !!(s.pilihan_gambar && s.pilihan_gambar.length);
-    if (s.gambar && !pakaiGambar) { g.src = s.gambar; g.hidden = false; }
-    else { g.hidden = true; g.removeAttribute("src"); }
-
-    const opsi = el("k-opsi");
-    if (pakaiGambar) {
-      opsi.className = "pilihan-gambar";
-      opsi.innerHTML = s.pilihan_gambar.map((g2, j) =>
-        `<button class="pilihan opsi-gambar" data-j="${j}"><img src="${g2}" alt=""></button>`).join("");
-    } else {
-      opsi.className = "opsi-satu";
-      opsi.innerHTML = s.pilihan.map((p, j) => `<button class="pilihan" data-j="${j}">${p}</button>`).join("");
-    }
-    opsi.querySelectorAll(".pilihan").forEach((b) => (b.onclick = () => jawab(s, Number(b.dataset.j), b)));
-
-    // penjelasan & sumber disembunyikan sampai soal dijawab
-    const jel = el("k-jelasin");
-    jel.hidden = true;
-    jel.dataset.bahas = panelBahas(s);
-    el("k-sumber").innerHTML = panelSumber(s);
-    const pn = el("k-sumber").querySelector(".sumber");
-    if (pn) pn.hidden = true;
-
-    el("k-lanjut-soal").hidden = true;
-    el("k-antre").textContent = `残り${daftar.length - i - 1}問`;
-    mulaiMs = performance.now();
+  // tombol di layar hasil: sesi berikutnya, atau hari berikutnya setelah sesi malam
+  const URUT = Object.keys(NAMA_SESI), ke = URUT.indexOf(jenis) + 1;
+  const berikut = ke < URUT.length ? { hari: n, sesi: URUT[ke] }
+    : n < hariMaks(await kataBulan1()) ? { hari: n + 1, sesi: URUT[0] } : null;
+  el("k-berikut").hidden = !berikut;
+  if (berikut) {
+    el("k-berikut").href = `latihan.html?n=${berikut.hari}&sesi=${berikut.sesi}`;
+    el("k-berikut").textContent = `${berikut.hari !== n ? namaHari(berikut.hari) + " " : ""}${NAMA_SESI[berikut.sesi]}へ →`;
   }
 
-  async function jawab(s, j, tombol) {
-    if (kunciJawab) return;
-    kunciJawab = true;
-    const ms = performance.now() - mulaiMs;
-    const tepat = j === s.jawaban;
-    const semua = el("k-opsi").querySelectorAll(".pilihan");
-    tombol.classList.add(tepat ? "benar" : "salah");
-    if (!tepat) semua[s.jawaban]?.classList.add("benar");
-    semua.forEach((b) => (b.disabled = true));
-    if (tepat) benar++;
-    else if (ses) await db.from("salah").insert({ user_id: ses.user.id, soal_id: s.id });
-    if (ses && s.id) {
-      await db.from("riwayat").upsert(
+  await jalankanSoal({
+    data: daftar,
+    saatJawab: async (s, tepat) => {
+      if (!ses) return;
+      if (!tepat) await db.from("salah").insert({ user_id: ses.user.id, soal_id: s.id });
+      if (s.id) await db.from("riwayat").upsert(
         { user_id: ses.user.id, hari: n, sesi: jenis, soal_id: s.id, benar: tepat },
-        { onConflict: "user_id,hari,sesi,soal_id" }
-      );
-    }
-    const jelS = el("k-jelasin");
-    jelS.innerHTML = (tepat
-      ? '<p class="status-jawab ok">✓ 正解</p>'
-      : `<p class="status-jawab no">✗ 不正解　正解は ${hurufOpsi(s, s.jawaban)}</p>`)
-      + (jelS.dataset.bahas || panelBahas(s));
-    jelS.hidden = false;
-    tandaOpsi(el("k-opsi"), s.jawaban, j);
-    const pnJ = el("k-sumber").querySelector(".sumber");
-    if (pnJ) pnJ.hidden = false;
-    rincian.push({ no: i + 1, tanya: s.pertanyaan, benar: tepat, ms, jawab: teksOpsi(s, j), kunci: teksOpsi(s, s.jawaban) });
-    el("k-baris").style.width = `${Math.round(((i + 1) / daftar.length) * 100)}%`;
-    el("k-lanjut-soal").hidden = false;
-    el("k-lanjut-soal").textContent = i + 1 < daftar.length ? "次の問題 →" : "結果を見る →";
-  }
-
-  el("k-lanjut-soal").onclick = async () => {
-    i++;
-    if (i < daftar.length) return tampil();
-    el("kuis").hidden = true;
-    el("k-hasil").hidden = false;
-    el("k-skor").textContent = `${benar}/${daftar.length}`;
-    const totalMs = rincian.reduce((a2, r) => a2 + r.ms, 0);
-    el("k-ringkas").innerHTML = `<b class="ok">正解 ${benar}</b>　<b class="bad">不正解 ${daftar.length - benar}</b>` +
-      `<br>1問あたり平均 ${(totalMs / Math.max(rincian.length, 1) / 1000).toFixed(1)}秒`;
-    el("k-rincian").innerHTML = rincian.map(barisHasil).join("");
-    el("k-lanjut").href = `hari.html?n=${n}`;
-    await db.from("progres").upsert(
-      { user_id: ses.user.id, hari: n, sesi: jenis, skor: benar, total: daftar.length,
-        jumlah_soal: daftar.length, waktu_ms: Math.round(totalMs) },
-      { onConflict: "user_id,hari,sesi" }
-    );
-  };
-
-  tampil();
+        { onConflict: "user_id,hari,sesi,soal_id" });
+    },
+    selesai: async ({ rincian, benar, totalMs }) => {
+      el("kuis").hidden = true;
+      el("k-hasil").hidden = false;
+      el("k-skor").textContent = `${benar}/${daftar.length}`;
+      el("k-ringkas").innerHTML = ringkasHasil(benar, daftar.length, totalMs);
+      el("k-rincian").innerHTML = rincian.map(barisHasil).join("");
+      await db.from("progres").upsert(
+        { user_id: ses.user.id, hari: n, sesi: jenis, skor: benar, total: daftar.length,
+          jumlah_soal: daftar.length, waktu_ms: Math.round(totalMs) },
+        { onConflict: "user_id,hari,sesi" });
+    },
+  });
 }
 
 
@@ -1730,13 +1975,13 @@ async function halamanTryout() {
     usai = true;
     clearInterval(waktuId);
     el("pm-modal").hidden = true;
-    el("pm-kalk").hidden = true;
+    if (el("pm-kalk")) el("pm-kalk").hidden = true;
     el("pm-bantu").hidden = true;
     soal.forEach((s, k) => {
       const tepat = jawaban[k] === s.jawaban;
       if (tepat) benar++; else salah++;
       catatan.push({ no: k + 1, tanya: s.pertanyaan, bab: s.bab, benar: tepat,
-        jawab: jawaban[k] == null ? "" : teksOpsi(s, jawaban[k]), kunci: teksOpsi(s, s.jawaban) });
+        jawab: jawaban[k] == null ? "" : teksOpsi(s, jawaban[k]), kunci: teksOpsi(s, s.jawaban), alasan: tepat ? "" : alasanSalah(s, jawaban[k]) });
     });
     el("layar-ujian").hidden = true;
     el("layar-feedback").hidden = false;
@@ -1854,28 +2099,7 @@ async function halamanTryout() {
     window.scrollTo(0, 0);
   };
 
-  // kalkulator layar sederhana
-  let ekspr = "";
-  const layarKalk = el("kalk-layar");
-  const hitungKalk = () => {
-    try {
-      if (!/^[0-9+\-*/.%() ]+$/.test(ekspr)) return "Error";
-      const v = Function(`"use strict";return (${ekspr.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)")})`)();
-      return String(Math.round(v * 1e9) / 1e9);
-    } catch (_) { return "Error"; }
-  };
-  el("t-kalk").onclick = () => { el("pm-kalk").hidden = false; };
-  el("kalk-tutup").onclick = () => { el("pm-kalk").hidden = true; };
-  document.querySelectorAll("#pm-kalk [data-k]").forEach((b) => {
-    b.onclick = () => {
-      const k = b.dataset.k;
-      if (k === "C") ekspr = "";
-      else if (k === "⌫") ekspr = ekspr.slice(0, -1);
-      else if (k === "=") ekspr = ekspr ? hitungKalk() : "";
-      else { if (ekspr === "Error") ekspr = ""; ekspr += k; }
-      layarKalk.value = ekspr || "0";
-    };
-  });
+  el("t-kalk").onclick = bukaKalkulator;
 }
 
 /* ---------------- kata motivasi harian ---------------- */
@@ -1918,3 +2142,4 @@ if (halaman === "belajar") halamanBelajar();
 if (halaman === "hari") halamanHari();
 if (halaman === "latihan") halamanLatihan();
 if (halaman === "tryout") halamanTryout();
+if (halaman === "kata") halamanKata();

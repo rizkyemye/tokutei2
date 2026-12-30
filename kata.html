@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>単語帳 — 特定技能2号</title>
+<link rel="stylesheet" href="aset/desain.css?v=20261230b">
+</head>
+<body data-page="kata">
+<header class="atas">
+  <div class="atas-isi">
+    <a class="lambang" href="app.html">← 特定技能<b>2号</b></a>
+    <span class="atas-kanan">
+      <span class="nama-user" data-nama></span>
+      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">ログアウト</button>
+    </span>
+  </div>
+</header>
+<div class="bungkus">
+  <div id="kabar" class="kabar"></div>
+
+  <h1>単語帳</h1>
+  <p class="kecil">問題を解きながら保存した単語を、カードで復習できます。</p>
+
+  <div id="kt-latihan" hidden>
+    <div class="kt-saring" role="group" aria-label="表示する単語">
+      <button type="button" class="aksi" data-saring="belum"></button>
+      <button type="button" class="aksi" data-saring="semua"></button>
+    </div>
+    <div id="kt-main">
+      <button type="button" class="kartu-lipat" id="kt-kartu" aria-live="polite">
+        <span class="sisi depan"><span class="kanji" id="kt-kanji"></span><span class="petunjuk">タップして意味を見る</span></span>
+        <span class="sisi belakang"><span class="yomi" id="kt-kana"></span><span class="arti" id="kt-arti" lang="id"></span><span class="kt-contoh" id="kt-contoh"></span></span>
+      </button>
+      <p class="kecil kt-hitung" id="kt-hitung"></p>
+      <div class="k-nav">
+        <button type="button" class="tombol garis" id="kt-belum">まだ</button>
+        <button type="button" class="tombol" id="kt-hafal">覚えた</button>
+      </div>
+    </div>
+    <div class="peti" id="kt-habis" hidden>
+      <p id="kt-habis-teks" style="margin:0 0 14px"></p>
+      <button type="button" class="tombol penuh" id="kt-ulang">もう一度見る</button>
+    </div>
+  </div>
+
+  <div class="peti" id="kt-kosong" hidden>
+    <p style="margin:0 0 14px">まだ単語がありません。クイズや毎日の学習で「単語を保存」を押すと、ここに追加されます。</p>
+    <a class="tombol penuh" href="kuis.html">教材クイズへ</a>
+  </div>
+
+  <div id="kt-bagian-daftar" hidden>
+    <p class="judul-bagian">保存した単語</p>
+    <div id="kt-daftar" class="peti kt-daftar"></div>
+  </div>
+</div>
+<script src="aset/konfig.js?v=20261230b"></script>
+<script type="module" src="aset/app.js?v=20261230b"></script>
+</body>
+</html>
