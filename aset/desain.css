@@ -355,7 +355,7 @@ button.kal-sel:focus-visible { outline: 3px solid rgba(15, 118, 110, .45); outli
 .kal-sel.hari-ini b, .kal-sel.hari-ini small { color: var(--brand-deep); font-weight: 700; }
 
 /* grid hari */
-.grid-hari { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin-top: 12px; }
+.grid-hari { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; margin-top: 12px; }
 .kartu-hari {
   display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center;
   background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-sm);
@@ -466,7 +466,7 @@ form.peti .tombol { margin-top: 6px; }
   .kartu-soal { padding: 18px 16px; }
   .kartu-soal .teks { font-size: 20px; }
   .angka-tiga { grid-template-columns: 1fr; }
-  .grid-hari { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+  .grid-hari { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -491,8 +491,18 @@ form.peti .tombol { margin-top: 6px; }
 /* grid hari: isi kartu dari app.js (tanda / ket / jml) */
 .kartu-hari .ket { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .kartu-hari .jml { font-size: 11px; font-weight: 500; }
-.kartu-hari.materi { background: var(--brand-soft); border-color: var(--rule-2); }
-.kartu-hari.materi .tanda { color: var(--brand); }
+.kartu-hari.jalan { background: #FFF3D6; border-color: #F6DDA3; }
+.kartu-hari.berikut { box-shadow: 0 0 0 3px var(--brand); border-color: var(--brand); }
+/* 朝・昼・夜: hijau = selesai, garis hijau = sebagian, abu = belum */
+.kh-waktu { display: flex; gap: 3px; margin-top: 4px; }
+.kh-waktu i { width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: 6px; border: 1.5px solid transparent; background: var(--surface-2); color: var(--muted); font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; }
+.kartu-hari:not(.jalan):not(.selesai) .kh-waktu i { border-color: var(--rule); }
+.kh-waktu i.sebagian { border-color: var(--ok-solid); background: #fff; color: var(--ok); }
+.kh-waktu i.penuh { background: var(--ok-solid); color: #fff; }
+.kh-legenda { flex-wrap: wrap; gap: 6px 16px; margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
+.kh-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.kh-legenda i:not([class]) { border-color: var(--rule-2); }
+.ringkas-hari { margin: 16px 0 10px; font-size: 16px; }
 a.lambang { font-weight: 700; font-size: 15px; }
 .chip:empty, .sesi .isi .chip:empty { display: none; }
 .sesi.kepala .panah { font-size: 18px; }
