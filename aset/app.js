@@ -1175,6 +1175,128 @@ function ubahKata(isi, sesudah) {
 }
 
 /* ---------------- 単語帳: kartu dari kata yang disimpan ---------------- */
+// semua kata tersimpan, terbaru dulu; null kalau gagal (pesan sudah ditampilkan)
+async function ambilKataSaya() {
+  const { data, error } = await db.from("kata_saya").select("*").order("dibuat", { ascending: false });
+  if (error) { kabar("単語帳を読み込めませんでした（db/alasan-dan-kata.sql を実行してください）：" + error.message); return null; }
+  // kata yang dulu tersimpan kosong diisi otomatis dari kamus
+  for (const k of (data || []).filter((x) => !x.kana && !x.arti)) {
+    const { kana, arti } = await artiKata(k.kata);
+    if (!kana && !arti) continue;
+    Object.assign(k, { kana, arti });
+    db.from("kata_saya").update({ kana, arti }).eq("id", k.id).then(() => {});
+  }
+  return data || [];
+}
+
+/* ---------------- 単語カード練習: kartu dua sisi, 6 arah (?arah=kana-kanji) ---------------- */
+const SISI = {
+  kana: { nama: "ひらがな", isi: (k) => k.kana },
+  kanji: { nama: "漢字", isi: (k) => k.kata },
+  arti: { nama: "意味", isi: (k) => k.arti },
+};
+const ARAH = [["kana", "kanji"], ["kana", "arti"], ["kanji", "kana"], ["kanji", "arti"], ["arti", "kana"], ["arti", "kanji"]];
+
+async function halamanKataLatihan() {
+  if (!(await pastikanMasuk())) return;
+  const semua = await ambilKataSaya();
+  if (!semua) return;
+  if (!semua.length) { el("kl-kosong").hidden = false; return; }
+
+  const params = new URLSearchParams(location.search);
+  let saring = params.get("saring") === "semua" || semua.every((k) => k.hafal) ? "semua" : "belum";
+  // dilewati: sisi yang kosong, atau dua sisi yang sama persis (kata katakana di 漢字 ⇄ ひらがな)
+  const cocok = (dari, ke) => semua.filter((k) => (saring === "semua" || !k.hafal)
+    && SISI[dari].isi(k) && SISI[ke].isi(k) && SISI[dari].isi(k) !== SISI[ke].isi(k));
+
+  const pilihan = ARAH.find((a) => a.join("-") === params.get("arah"));
+  if (!pilihan) {
+    el("kl-menu").hidden = false;
+    const gambarMenu = () => {
+      document.querySelectorAll("[data-saring]").forEach((b) => {
+        const n = b.dataset.saring === "semua" ? semua.length : semua.filter((k) => !k.hafal).length;
+        b.textContent = `${b.dataset.saring === "semua" ? "すべて" : "まだ覚えていない"}（${n}）`;
+        b.disabled = !n;
+        b.classList.toggle("utama", b.dataset.saring === saring);
+        b.setAttribute("aria-pressed", String(b.dataset.saring === saring));
+        b.onclick = () => { saring = b.dataset.saring; gambarMenu(); };
+      });
+      el("kl-arah").innerHTML = Object.keys(SISI).map((dari) => `<p class="judul-bagian">${SISI[dari].nama}を見て答える</p>
+        <div class="grid-alat">${ARAH.filter((a) => a[0] === dari).map(([, ke]) => {
+          const n = cocok(dari, ke).length, isi = `<span class="nama">${SISI[dari].nama} → ${SISI[ke].nama}</span><span class="ket">${n ? n + "枚" : "カードがありません"}</span>`;
+          return n ? `<a class="alat" href="kata-latihan.html?arah=${dari}-${ke}&saring=${saring}">${isi}</a>` : `<span class="alat kl-mati">${isi}</span>`;
+        }).join("")}</div>`).join("");
+    };
+    gambarMenu();
+    return;
+  }
+
+  const [dari, ke] = pilihan;
+  const lang = (sisi) => (sisi === "arti" ? "id" : "ja");
+  let antre = [], jumlah = 0, salah = new Map(), terbuka = false;
+
+  const mulai = (kartu) => {
+    antre = acakArr(kartu); jumlah = kartu.length; salah = new Map();
+    el("kl-hasil").hidden = true;
+    el("kl-main").hidden = false;
+    gambar();
+  };
+  const buka = (ya) => {
+    terbuka = ya;
+    el("kl-jawab").hidden = !ya;
+    el("kl-petunjuk").hidden = ya;
+    el("kl-belum").disabled = el("kl-tahu").disabled = !ya; // lihat jawabannya dulu
+  };
+  const gambar = () => {
+    if (!antre.length) return selesai();
+    const k = antre[0];
+    el("kl-hitung").textContent = `残り${antre.length}枚`;
+    el("kl-baris").style.width = `${Math.round(((jumlah - antre.length) / jumlah) * 100)}%`;
+    el("kl-jenis").textContent = SISI[dari].nama;
+    el("kl-depan").textContent = SISI[dari].isi(k);
+    el("kl-depan").lang = lang(dari);
+    el("kl-depan").classList.toggle("panjang", SISI[dari].isi(k).length > 8);
+    // jawaban arah ini paling besar, sisi ketiga dan contoh kalimat di bawahnya
+    const lain = Object.keys(SISI).find((x) => x !== dari && x !== ke), isiLain = SISI[lain].isi(k);
+    el("kl-jawab").innerHTML = `<span class="kl-jenis">${SISI[ke].nama}</span>
+      <span class="kl-utama${SISI[ke].isi(k).length > 8 ? " panjang" : ""}" lang="${lang(ke)}">${esc2(SISI[ke].isi(k))}</span>
+      ${isiLain && isiLain !== SISI[ke].isi(k) && isiLain !== SISI[dari].isi(k) ? `<span class="kl-lain" lang="${lang(lain)}">${esc2(isiLain)}</span>` : ""}
+      ${k.contoh ? `<span class="kt-contoh">${esc2(k.contoh)}</span>` : ""}`;
+    buka(false);
+  };
+  const nilai = (tahu) => {
+    if (!terbuka || !antre.length) return;
+    const k = antre.shift();
+    if (!tahu) { salah.set(k.id, k); antre.push(k); } // muncul lagi sampai bisa
+    gambar();
+  };
+  const selesai = () => {
+    el("kl-main").hidden = true;
+    el("kl-hasil").hidden = false;
+    el("kl-skor").textContent = `${jumlah - salah.size}/${jumlah}`;
+    el("kl-salah").innerHTML = salah.size ? `<p class="judul-bagian">まちがえた単語</p>` + [...salah.values()].map((k) =>
+      `<div class="ss-item"><div class="ss-isi"><p class="ss-tanya">${esc2(k.kata)} <span class="bh-kana">${esc2(k.kana || "")}</span></p><p class="kecil" lang="id">${esc2(k.arti || "")}</p></div></div>`).join("") : "";
+    el("kl-ulang-salah").hidden = !salah.size;
+    el("kl-ulang-salah").textContent = `まちがえた単語だけ練習（${salah.size}枚）`;
+    window.scrollTo(0, 0);
+  };
+
+  el("kl-label").textContent = `${SISI[dari].nama} → ${SISI[ke].nama}`;
+  el("kl-kartu").onclick = () => buka(!terbuka);
+  el("kl-tahu").onclick = () => nilai(true);
+  el("kl-belum").onclick = () => nilai(false);
+  el("kl-ulang").onclick = () => mulai(cocok(dari, ke));
+  el("kl-ulang-salah").onclick = () => mulai([...salah.values()]);
+  document.addEventListener("keydown", (e) => {
+    if (el("kl-main").hidden || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowRight") nilai(true);
+    else if (e.key === "ArrowLeft") nilai(false);
+    else if (e.key === " " && !e.target.closest("button, a")) { e.preventDefault(); buka(!terbuka); }
+  });
+  if (!cocok(dari, ke).length) return location.replace("kata-latihan.html");
+  mulai(cocok(dari, ke));
+}
+
 async function halamanKata() {
   if (!(await pastikanMasuk())) return;
   let semua = [], antre = [], saring = "belum";
@@ -1214,16 +1336,9 @@ async function halamanKata() {
         <button type="button" class="aksi ghost" data-hapus="${k.id}">削除</button></div>`).join("");
   };
   const muat = async () => {
-    const { data, error } = await db.from("kata_saya").select("*").order("dibuat", { ascending: false });
-    if (error) return kabar("単語帳を読み込めませんでした（db/alasan-dan-kata.sql を実行してください）：" + error.message);
-    semua = data || [];
-    // kata yang dulu tersimpan kosong diisi otomatis dari kamus
-    for (const k of semua.filter((x) => !x.kana && !x.arti)) {
-      const { kana, arti } = await artiKata(k.kata);
-      if (!kana && !arti) continue;
-      Object.assign(k, { kana, arti });
-      db.from("kata_saya").update({ kana, arti }).eq("id", k.id).then(() => {});
-    }
+    const isi = await ambilKataSaya();
+    if (!isi) return;
+    semua = isi;
     gambarDaftar();
     isiAntre();
   };
@@ -2212,3 +2327,4 @@ if (halaman === "hari") halamanHari();
 if (halaman === "latihan") halamanLatihan();
 if (halaman === "tryout") halamanTryout();
 if (halaman === "kata") halamanKata();
+if (halaman === "kata-latihan") halamanKataLatihan();

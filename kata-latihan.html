@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>単語カード練習 — 特定技能2号</title>
+<link rel="stylesheet" href="aset/desain.css?v=20261231c">
+</head>
+<body data-page="kata-latihan">
+<header class="atas">
+  <div class="atas-isi">
+    <a class="lambang" href="app.html">← 特定技能<b>2号</b></a>
+    <span class="atas-kanan">
+      <span class="nama-user" data-nama></span>
+      <button id="keluar" class="tombol garis" style="min-height:36px;padding:6px 12px;font-size:13px">ログアウト</button>
+    </span>
+  </div>
+</header>
+<div class="bungkus">
+  <div id="kabar" class="kabar"></div>
+
+  <!-- pilih arah -->
+  <section id="kl-menu" hidden>
+    <h1>単語カード練習</h1>
+    <p class="kecil">保存した単語を、カードで練習します。練習する向きを選んでください。</p>
+    <div class="kt-saring" role="group" aria-label="練習する単語">
+      <button type="button" class="aksi" data-saring="belum"></button>
+      <button type="button" class="aksi" data-saring="semua"></button>
+    </div>
+    <div id="kl-arah"></div>
+    <a class="tombol garis penuh" href="kata.html" style="margin-top:18px">単語帳を見る</a>
+  </section>
+
+  <!-- kartu -->
+  <section id="kl-main" hidden>
+    <p class="label-kategori" id="kl-label"></p>
+    <div class="baris-soal"><span id="kl-hitung"></span><a href="kata-latihan.html">向きを変える</a></div>
+    <div class="bar-progres"><span id="kl-baris"></span></div>
+    <button type="button" class="kl-kartu" id="kl-kartu" aria-live="polite">
+      <span class="kl-jenis" id="kl-jenis"></span>
+      <span class="kl-depan" id="kl-depan"></span>
+      <span class="petunjuk" id="kl-petunjuk">タップして答えを見る</span>
+      <span class="kl-jawab" id="kl-jawab" hidden></span>
+    </button>
+    <div class="k-nav" id="kl-nilai" style="margin-top:18px">
+      <button type="button" class="tombol garis" id="kl-belum">まだ</button>
+      <button type="button" class="tombol" id="kl-tahu">わかった</button>
+    </div>
+    <p class="kecil kl-tombol">キーボード：スペースで答え、←で「まだ」、→で「わかった」</p>
+  </section>
+
+  <!-- hasil -->
+  <section id="kl-hasil" class="peti" hidden>
+    <p class="kecil" style="margin:0">一回でわかった単語</p>
+    <p class="skor-besar" id="kl-skor"></p>
+    <div id="kl-salah"></div>
+    <button type="button" class="tombol penuh" id="kl-ulang-salah" style="margin-top:14px"></button>
+    <div class="k-nav" style="margin:14px 0 4px">
+      <a class="tombol garis" href="kata-latihan.html">向きを変える</a>
+      <button type="button" class="tombol" id="kl-ulang">もう一度</button>
+    </div>
+  </section>
+
+  <div class="peti" id="kl-kosong" hidden>
+    <p style="margin:0 0 14px">まだ単語がありません。クイズや毎日の学習で「単語を保存」を押し、知らない単語をタップすると、ここで練習できます。</p>
+    <a class="tombol penuh" href="kuis.html">教材クイズへ</a>
+  </div>
+</div>
+<script src="aset/konfig.js?v=20261231c"></script>
+<script type="module" src="aset/app.js?v=20261231c"></script>
+</body>
+</html>
