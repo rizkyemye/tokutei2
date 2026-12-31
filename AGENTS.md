@@ -12,4 +12,4 @@ Supabase project: TG2 (org Emye Org)
 - Teks tampilan (UI) bahasa Jepang (です・ます). Yang tetap Indonesia: arti kosakata, terjemahan soal/pembahasan, isi materi, arti motivasi (beri `lang="id"`). Judul dari database lewat `jp()` / `RINGKAS_JP` di aset/app.js, nilai di database jangan diubah.
 - Kuis dan latihan harian memakai satu mesin soal: `jalankanSoal()` di aset/app.js.
 - `aset/kamus.json`: bacaan + arti Indonesia semua kata di soal (dipakai 単語帳). Kalau menambah soal, tambahkan juga kata barunya: `kata` = bentuk dasar, `bentuk` = bentuk lain → bentuk dasar.
-- Latihan harian menyelipkan kata dari 単語帳 (`bagiKata()` + `soalDariKata()`): dibagi rata 朝/昼/夜, maks 18 kata sehari, hanya yang belum 覚えた.
+- Kata tersimpan TIDAK dimunculkan di soal harian (permintaan 2026-12-31); latihannya khusus di 単語練習 (`kata-latihan.html`: 4択 / kartu, 6 arah).

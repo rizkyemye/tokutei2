@@ -678,7 +678,13 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .kl-jawab { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding-top: 18px; border-top: 2px dashed var(--rule-2); }
 .kl-utama { color: var(--brand); }
 .kl-lain { font-size: 18px; color: var(--ink-2); }
-.kl-tombol { text-align: center; }
+.kl-kartu:disabled { cursor: default; min-height: 190px; }
+.kl-jawab.panel { margin-top: 14px; padding: 18px; border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--surface); text-align: center; }
+.kl-jawab.panel .kl-utama { font-size: 28px; }
+.kl-jawab .status-jawab { margin: 0; }
+.kl-alasan { font-size: 15px; color: var(--ink-2); }
+#kl-opsi { margin-top: 18px; }
+.kl-tombol { margin-top: 12px; text-align: center; }
 .kl-mati { opacity: .55; }
 .kl-mati:hover { transform: none; box-shadow: var(--shadow-1); }
 @media (hover: none) { .kl-tombol { display: none; } }
