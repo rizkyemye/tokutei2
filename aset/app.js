@@ -1230,8 +1230,11 @@ async function halamanKataLatihan() {
   const cocok = (dari, ke) => semua.filter((k) => (saring === "semua" || !k.hafal)
     && SISI[dari].isi(k) && SISI[ke].isi(k) && SISI[dari].isi(k) !== SISI[ke].isi(k));
 
+  // ?arah=semua: tiap kata di semua arah yang bisa, jadi satu latihan
+  const soalSemua = () => ARAH.flatMap((a) => cocok(...a).map((k) => ({ k, arah: a })));
+  const campur = params.get("arah") === "semua";
   const pilihan = ARAH.find((a) => a.join("-") === params.get("arah"));
-  if (!pilihan) {
+  if (!pilihan && !campur) {
     el("kl-menu").hidden = false;
     const gambarMenu = () => {
       document.querySelectorAll("[data-cara]").forEach((b) => {
@@ -1247,7 +1250,10 @@ async function halamanKataLatihan() {
         b.setAttribute("aria-pressed", String(b.dataset.saring === saring));
         b.onclick = () => { saring = b.dataset.saring; gambarMenu(); };
       });
-      el("kl-arah").innerHTML = Object.keys(SISI).map((dari) => `<p class="judul-bagian">${SISI[dari].nama}を見て答える</p>
+      const total = soalSemua().length;
+      el("kl-arah").innerHTML = (total ? `<a class="kartu-utama kl-semua" href="kata-latihan.html?arah=semua&saring=${saring}&cara=${cara}">
+        <span class="kiri"><span class="nama">すべてまとめて練習</span><span class="ket">6つの向きをランダムに出題、全${total}問</span></span><span class="panah">→</span></a>` : "")
+        + Object.keys(SISI).map((dari) => `<p class="judul-bagian">${SISI[dari].nama}を見て答える</p>
         <div class="grid-alat">${ARAH.filter((a) => a[0] === dari).map(([, ke]) => {
           const n = cocok(dari, ke).length, isi = `<span class="nama">${SISI[dari].nama} → ${SISI[ke].nama}</span><span class="ket">${n ? n + "語" : "単語がありません"}</span>`;
           return n ? `<a class="alat" href="kata-latihan.html?arah=${dari}-${ke}&saring=${saring}&cara=${cara}">${isi}</a>` : `<span class="alat kl-mati">${isi}</span>`;
@@ -1257,9 +1263,9 @@ async function halamanKataLatihan() {
     return;
   }
 
-  const [dari, ke] = pilihan;
+  const RONDE = 30; // latihan panjang dibagi per 30 soal
   const lang = (sisi) => (sisi === "arti" ? "id" : "ja");
-  let antre = [], jumlah = 0, salah = new Map(), terbuka = false, soal = null;
+  let antre = [], sisa = [], jumlah = 0, salah = new Map(), terbuka = false, soal = null;
   const empat = cara === "pilihan";
   const pengecoh = empat ? [...semua, ...(await semuaKata()).map((k) => ({ kata: k.kanji, kana: k.kana, arti: k.arti }))] : [];
   el("kl-nilai").hidden = empat;
@@ -1269,8 +1275,10 @@ async function halamanKataLatihan() {
   el("kl-petunjuk").textContent = empat ? "答えを選んでください" : "タップして答えを見る";
   el("kl-tombol").textContent = empat ? "キーボード：1～4で答え、→で次へ" : "キーボード：スペースで答え、←で「まだ」、→で「わかった」";
 
-  const mulai = (kartu) => {
-    antre = acakArr(kartu); jumlah = kartu.length; salah = new Map();
+  // daftar = [{ k: kata, arah: [dari, ke] }]
+  const mulai = (daftar) => { sisa = acakArr(daftar); ronde(); };
+  const ronde = () => {
+    antre = sisa.splice(0, RONDE); jumlah = antre.length; salah = new Map();
     el("kl-hasil").hidden = true;
     el("kl-main").hidden = false;
     gambar();
@@ -1298,8 +1306,9 @@ async function halamanKataLatihan() {
   };
   const gambar = () => {
     if (!antre.length) return selesai();
-    const k = antre[0];
-    el("kl-hitung").textContent = `残り${antre.length}枚`;
+    const { k, arah: [dari, ke] } = antre[0];
+    el("kl-label").textContent = (campur ? "すべて：" : "") + `${SISI[dari].nama} → ${SISI[ke].nama}`;
+    el("kl-hitung").textContent = `残り${antre.length}問`;
     el("kl-baris").style.width = `${Math.round(((jumlah - antre.length) / jumlah) * 100)}%`;
     el("kl-jenis").textContent = SISI[dari].nama;
     el("kl-depan").textContent = SISI[dari].isi(k);
@@ -1313,7 +1322,7 @@ async function halamanKataLatihan() {
       ${k.contoh ? `<span class="kt-contoh">${esc2(k.contoh)}</span>` : ""}`;
     buka(false);
     if (empat) {
-      soal = soalDariKata(k, pengecoh, pilihan);
+      soal = soalDariKata(k, pengecoh, [dari, ke]);
       if (!soal) { antre.shift(); jumlah--; return gambar(); } // pengecohnya kurang dari 3
       el("kl-opsi").lang = lang(ke);
       el("kl-opsi").innerHTML = soal.pilihan.map((p) => `<button type="button" class="pilihan">${esc2(p)}</button>`).join("");
@@ -1322,28 +1331,34 @@ async function halamanKataLatihan() {
   };
   const nilai = (tahu) => {
     if (!terbuka || !antre.length) return;
-    const k = antre.shift();
-    if (!tahu) { salah.set(k.id, k); antre.push(k); } // muncul lagi sampai bisa
+    const x = antre.shift();
+    if (!tahu) { salah.set(`${x.k.id}:${x.arah}`, x); antre.push(x); } // muncul lagi sampai bisa
     gambar();
   };
   const selesai = () => {
     el("kl-main").hidden = true;
     el("kl-hasil").hidden = false;
     el("kl-skor").textContent = `${jumlah - salah.size}/${jumlah}`;
-    el("kl-salah").innerHTML = salah.size ? `<p class="judul-bagian">まちがえた単語</p>` + [...salah.values()].map((k) =>
+    el("kl-salah").innerHTML = salah.size ? `<p class="judul-bagian">まちがえた単語</p>` + [...new Set([...salah.values()].map((x) => x.k))].map((k) =>
       `<div class="ss-item"><div class="ss-isi"><p class="ss-tanya">${esc2(k.kata)} <span class="bh-kana">${esc2(k.kana || "")}</span></p><p class="kecil" lang="id">${esc2(k.arti || "")}</p></div></div>`).join("") : "";
     el("kl-ulang-salah").hidden = !salah.size;
-    el("kl-ulang-salah").textContent = `まちがえた単語だけ練習（${salah.size}語）`;
+    el("kl-ulang-salah").textContent = `まちがえた問題だけ練習（${salah.size}問）`;
+    el("kl-ulang").textContent = sisa.length ? `次の${Math.min(RONDE, sisa.length)}問へ →` : "もう一度";
     window.scrollTo(0, 0);
   };
+  const semuaSoal = () => (campur ? soalSemua() : cocok(...pilihan).map((k) => ({ k, arah: pilihan })));
 
-  el("kl-label").textContent = `${SISI[dari].nama} → ${SISI[ke].nama}`;
   el("kl-kartu").onclick = () => { if (!empat) buka(!terbuka); };
   el("kl-lanjut").onclick = () => nilai(soal.tepat);
   el("kl-tahu").onclick = () => nilai(true);
   el("kl-belum").onclick = () => nilai(false);
-  el("kl-ulang").onclick = () => mulai(cocok(dari, ke));
-  el("kl-ulang-salah").onclick = () => mulai([...salah.values()]);
+  el("kl-ulang").onclick = () => (sisa.length ? ronde() : mulai(semuaSoal()));
+  el("kl-ulang-salah").onclick = () => { // yang belum sempat keluar tetap menunggu di belakang
+    const nanti = sisa;
+    sisa = acakArr([...salah.values()]);
+    ronde();
+    sisa = [...sisa, ...nanti];
+  };
   document.addEventListener("keydown", (e) => {
     if (el("kl-main").hidden || document.querySelector("dialog[open]") || e.metaKey || e.ctrlKey || e.altKey) return;
     if (empat) {
@@ -1355,8 +1370,8 @@ async function halamanKataLatihan() {
     else if (e.key === "ArrowLeft") nilai(false);
     else if (e.key === " " && !e.target.closest("button, a")) { e.preventDefault(); buka(!terbuka); }
   });
-  if (!cocok(dari, ke).length) return location.replace("kata-latihan.html");
-  mulai(cocok(dari, ke));
+  if (!semuaSoal().length) return location.replace("kata-latihan.html");
+  mulai(semuaSoal());
 }
 
 async function halamanKata() {
