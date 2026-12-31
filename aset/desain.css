@@ -644,7 +644,6 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .k-alasan .bh-lbl { margin: 0 0 4px; color: #B91C1C; }
 .k-alasan .bh-id { margin: 0; padding: 0; background: none; color: var(--ink); }
 .baris-rincian .koreksi-alasan { color: var(--ink-2); }
-.alat.lebar { grid-column: 1 / -1; min-height: 0; }
 
 /* 単語帳: simpan kata + kartu */
 .bh-kata li { align-items: center; }
@@ -670,6 +669,19 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .kt-saring { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
 #kt-kartu { font: inherit; color: inherit; }
 .kt-contoh { font-size: 14px; color: var(--muted); line-height: 1.6; }
+/* 単語カード練習 */
+.kl-kartu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 300px; padding: 26px 20px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-1); color: var(--ink); font: inherit; text-align: center; cursor: pointer; }
+.kl-kartu:focus-visible { border-radius: var(--r); }
+.kl-jenis { font-size: 13px; font-weight: 700; color: var(--muted); }
+.kl-depan, .kl-utama { font-size: 40px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; word-break: auto-phrase; }
+.kl-depan.panjang, .kl-utama.panjang { font-size: 26px; }
+.kl-jawab { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding-top: 18px; border-top: 2px dashed var(--rule-2); }
+.kl-utama { color: var(--brand); }
+.kl-lain { font-size: 18px; color: var(--ink-2); }
+.kl-tombol { text-align: center; }
+.kl-mati { opacity: .55; }
+.kl-mati:hover { transform: none; box-shadow: var(--shadow-1); }
+@media (hover: none) { .kl-tombol { display: none; } }
 .kt-hitung { margin: 12px 0; text-align: center; }
 .kt-daftar .ss-item:first-child { border-top: 0; }
 
