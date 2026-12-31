@@ -685,6 +685,7 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .kl-alasan { font-size: 15px; color: var(--ink-2); }
 #kl-opsi { margin-top: 18px; }
 .kl-tombol { margin-top: 12px; text-align: center; }
+.kl-semua { margin-top: 18px; }
 .kl-mati { opacity: .55; }
 .kl-mati:hover { transform: none; box-shadow: var(--shadow-1); }
 @media (hover: none) { .kl-tombol { display: none; } }
