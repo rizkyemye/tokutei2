@@ -641,16 +641,20 @@ textarea:focus-visible { outline: none; background: #fff; border-color: var(--br
 .bh-simpan { margin-left: auto; min-height: 36px; padding: 4px 12px; border: 1px solid var(--rule-2); border-radius: var(--pill); background: var(--surface); color: var(--brand); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .bh-simpan:disabled { border-color: transparent; background: none; color: var(--muted); cursor: default; }
 .kt-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; }
-.kt-dialog input[type="text"] { margin: 4px 0 0; min-height: 46px; }
-.kt-dialog input[readonly] { color: var(--muted); }
+.kt-ubah input[type="text"] { margin: 4px 0 0; min-height: 46px; }
+.kt-lain { display: flex; gap: 8px; margin: 12px 0 0; }
+.kt-lain input[type="text"] { margin: 0; min-height: 44px; flex: 1; min-width: 0; }
+.kt-lain .tombol { min-height: 44px; padding: 8px 18px; font-size: 15px; }
+/* kata yang baru diketuk: selalu kelihatan di bawah dialog */
+.kt-hasil { position: sticky; bottom: -20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px -18px -20px; padding: 12px 18px 18px; background: var(--brand-soft); }
+.kt-hasil:empty { display: none; }
+.kt-hasil .bh-kanji { font-size: 20px; }
 .kt-teks { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-xs); background: var(--surface-2); font-size: 17px; line-height: 2.3; }
 .kt-teks p + p { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rule); }
 .kt-tok { margin: 0 1px; padding: 3px 4px; border: 0; border-bottom: 2px solid var(--rule-2); border-radius: 6px 6px 0 0; background: none; color: inherit; font: inherit; line-height: 1.4; cursor: pointer; }
 .kt-tok:hover { background: var(--brand-soft); }
 .kt-tok[aria-pressed="true"] { background: var(--kuning); border-color: var(--warn); }
-/* tombol simpan selalu kelihatan walau dialognya panjang */
-.kt-dialog .sw-aksi { position: sticky; bottom: -20px; margin: 8px -18px -20px; padding: 10px 18px 20px; background: var(--surface); border-top: 1px solid var(--rule); }
-.kt-pesan { min-height: 1.5em; margin-top: 10px; }
+.kt-pesan { margin-top: 2px; font-size: 14px; }
 .kt-pesan.ok { color: var(--ok); font-weight: 700; }
 .kt-pesan.salah { color: var(--bad); }
 .kt-saring { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }

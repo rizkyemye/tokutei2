@@ -1032,95 +1032,144 @@ document.addEventListener("click", async (e) => { // ☆ di daftar キーワー�
   catch (_) { b.disabled = false; b.textContent = "保存できません"; }
 });
 
-// potong kalimat jadi kata-kata yang bisa diketuk
-const potongKata = (teks) => {
-  if (typeof Intl.Segmenter !== "function") return [...teks].map((x) => ({ t: x, kata: /[\p{L}\p{N}]/u.test(x) }));
-  return [...new Intl.Segmenter("ja", { granularity: "word" }).segment(teks)].map((x) => ({ t: x.segment, kata: !!x.isWordLike }));
+// aset/kamus.json: { kata: {"選ぶ": ["えらぶ", "memilih"]}, bentuk: {"選んで": "選ぶ"} }. Mencakup semua kata di soal bank.
+let kamus = null;
+async function muatKamus() {
+  if (kamus) return kamus;
+  try {
+    const url = new URL("kamus.json", import.meta.url);
+    url.search = new URL(import.meta.url).search; // ikut cache-bust ?v= dari app.js
+    const isi = await (await fetch(url)).json();
+    kamus = { ...isi, panjang: Math.max(...Object.keys(isi.kata).map((k) => k.length)) };
+  } catch (_) { return { kata: {}, bentuk: {}, panjang: 0 }; } // gagal: dicoba lagi lain kali
+  return kamus;
+}
+const cariKamus = (w) => {
+  const punya = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined);
+  const dasar = punya(kamus?.kata, w) ? w : punya(kamus?.bentuk, w);
+  const isi = dasar && punya(kamus.kata, dasar);
+  return isi ? { kata: dasar, kana: isi[0], arti: isi[1] } : null;
 };
+// bacaan + arti satu kata: kamus dulu, lalu kosakata di database
+async function artiKata(w) {
+  await muatKamus();
+  const ada = cariKamus(w);
+  if (ada) return ada;
+  try {
+    const k = (await db.from("kosakata").select("kana,arti").eq("kanji", w).limit(1)).data?.[0];
+    if (k) return { kata: w, kana: k.kana, arti: k.arti };
+  } catch (_) {}
+  return { kata: w, kana: "", arti: "" };
+}
 
+// potong kalimat jadi kata yang bisa diketuk: ambil kata terpanjang yang ada di kamus.
+// Kanji / katakana / huruf latin yang tidak ada di kamus tetap bisa diketuk; partikel tidak.
+function potongKata(teks) {
+  const hasil = [], sambung = /^[ァ-ヶー]$/, latin = /^[A-Za-z]$/;
+  for (let i = 0; i < teks.length;) {
+    let w = "", kata = false;
+    for (let n = Math.min(kamus?.panjang || 0, teks.length - i); n > 0; n--) {
+      const x = teks.slice(i, i + n), akhir = x[n - 1], lanjut = teks[i + n] || "";
+      if (!cariKamus(x)) continue;
+      if (n === 1 && !/[一-鿿々]/.test(x)) continue;
+      if (/^[ぁ-んー]+$/.test(x) && n < 3) continue;                       // "もの", "こと" dkk.
+      if (sambung.test(akhir) && sambung.test(lanjut)) continue;           // jangan memotong di tengah katakana
+      if (latin.test(akhir) && latin.test(lanjut)) continue;
+      w = x; kata = true;
+      break;
+    }
+    if (!w) {
+      w = teks.slice(i).match(/^(?:[ァ-ヶー]+|[A-Za-z]+|[一-鿿々]+|[^])/)[0];
+      kata = /[一-鿿々ァ-ヶA-Za-z]/.test(w);
+    }
+    hasil.push({ t: w, kata });
+    i += w.length;
+  }
+  return hasil;
+}
+
+/* Dialog "単語を保存": ketuk kata di soal / pilihan -> langsung masuk 単語帳 dengan bacaan + arti */
 let dialogKata = null;
-// s = soal (kata dipilih dari soal/pilihannya); isi = kata yang sudah tersimpan (mode ubah)
-function bukaSimpanKata(s, isi = null, sesudah = null) {
+async function bukaSimpanKata(s) {
   if (!dialogKata) {
     dialogKata = document.createElement("dialog");
     dialogKata.className = "koreksi kt-dialog";
-    dialogKata.innerHTML = `<form method="dialog" class="kr-form">
-      <div class="sw-kepala"><b></b><button type="button" class="sw-tutup" aria-label="閉じる">×</button></div>
-      <div class="kt-pilih"><p class="kecil">覚えたい単語をタップしてください。となりの言葉もタップすると、つながります。</p><div class="kt-teks"></div></div>
-      <label for="kt-f-kata">単語</label><input type="text" id="kt-f-kata" maxlength="100" required autocomplete="off">
-      <label for="kt-f-kana">読み方</label><input type="text" id="kt-f-kana" maxlength="200" autocomplete="off">
-      <label for="kt-f-arti">意味（インドネシア語）</label><input type="text" id="kt-f-arti" maxlength="500" autocomplete="off" lang="id">
-      <p class="kecil kt-pesan" role="status"></p>
-      <div class="sw-aksi"><button type="button" class="tombol garis kt-batal">閉じる</button><button type="submit" class="tombol">保存</button></div></form>`;
+    dialogKata.setAttribute("aria-label", "単語を保存");
+    dialogKata.innerHTML = `<div class="sw-kepala"><b>単語を保存</b><button type="button" class="sw-tutup" aria-label="閉じる">×</button></div>
+      <p class="kecil">知らない単語をタップすると、読み方と意味つきで単語帳に入ります。</p>
+      <div class="kt-teks"></div>
+      <form class="kt-lain"><input type="text" id="kt-lain" maxlength="100" autocomplete="off" placeholder="ほかの単語を入力" aria-label="ほかの単語を入力"><button type="submit" class="tombol garis">追加</button></form>
+      <div class="kt-hasil" role="status" aria-live="polite"></div>`;
     document.body.appendChild(dialogKata);
-    dialogKata.querySelector(".sw-tutup").onclick = dialogKata.querySelector(".kt-batal").onclick = () => dialogKata.close();
+    dialogKata.querySelector(".sw-tutup").onclick = () => dialogKata.close();
     dialogKata.addEventListener("click", (e) => { if (e.target === dialogKata) dialogKata.close(); });
   }
-  const d = dialogKata, fK = d.querySelector("#kt-f-kata"), fB = d.querySelector("#kt-f-kana"), fA = d.querySelector("#kt-f-arti");
-  const pesan = (x, jenis = "") => { const p = d.querySelector(".kt-pesan"); p.textContent = x; p.className = "kecil kt-pesan " + jenis; };
-  d.querySelector(".sw-kepala b").textContent = isi ? "単語を編集" : "単語を保存";
-  d.setAttribute("aria-label", isi ? "単語を編集" : "単語を保存");
-  d.querySelector(".kt-pilih").hidden = !s;
-  fK.value = isi?.kata || ""; fB.value = isi?.kana || ""; fA.value = isi?.arti || "";
-  fK.readOnly = !!isi;
-  pesan("");
+  const d = dialogKata, kotak = d.querySelector(".kt-teks"), hasil = d.querySelector(".kt-hasil"), lain = d.querySelector("#kt-lain");
+  await muatKamus();
+  const dasar = (w) => cariKamus(w)?.kata || w;
+  const warnai = () => kotak.querySelectorAll(".kt-tok").forEach((x) => x.setAttribute("aria-pressed", String(kataTersimpan.has(dasar(x.textContent)))));
+  const baris = [s.pertanyaan, ...(s.pilihan_gambar && s.pilihan_gambar.length ? [] : s.pilihan || [])];
+  kotak.innerHTML = baris.map((b) => `<p>${potongKata(String(b)).map((x) =>
+    x.kata ? `<button type="button" class="kt-tok" aria-pressed="false">${esc2(x.t)}</button>` : esc2(x.t)).join("")}</p>`).join("");
+  warnai();
+  hasil.innerHTML = "";
+  lain.value = "";
 
-  // cari bacaan + arti: kata kunci soal ini dulu, lalu kosakata program
-  let nomorCari = 0;
-  const cari = async () => {
-    const kata = fK.value.trim(), nomor = ++nomorCari;
-    fB.value = fA.value = "";
-    pesan("");
-    if (!kata) return;
-    const lokal = daftarKata(s).find((k) => (k.k || k.kanji) === kata);
-    let ketemu = lokal && { kana: lokal.b || lokal.kana, arti: lokal.a || lokal.arti };
-    if (!ketemu) {
-      try { ketemu = (await db.from("kosakata").select("kana,arti").eq("kanji", kata).limit(1)).data?.[0]; } catch (_) {}
-    }
-    if (nomor !== nomorCari) return; // sudah pilih kata lain
-    if (ketemu) { fB.value ||= ketemu.kana || ""; fA.value ||= ketemu.arti || ""; }
-    else pesan("辞書にない単語です。読み方と意味は自分で入力するか、空欄のまま保存できます。");
-  };
-  fK.onchange = () => { if (!isi) cari(); };
-
-  if (s) {
-    const baris = [s.pertanyaan, ...(s.pilihan_gambar && s.pilihan_gambar.length ? [] : s.pilihan || [])];
-    const kotak = d.querySelector(".kt-teks");
-    kotak.innerHTML = baris.map((b, n) => `<p>${potongKata(String(b)).map((x) =>
-      x.kata ? `<button type="button" class="kt-tok" data-b="${n}" aria-pressed="false">${esc2(x.t)}</button>` : esc2(x.t)).join("")}</p>`).join("");
-    let pilih = null; // { el pertama, el terakhir } dalam satu baris
-    kotak.onclick = (e) => {
-      const tk = e.target.closest(".kt-tok");
-      if (!tk) return;
-      const semua = [...tk.parentElement.childNodes], n = semua.indexOf(tk);
-      if (pilih && pilih.p === tk.parentElement && n === pilih.b + 1) pilih.b = n;
-      else if (pilih && pilih.p === tk.parentElement && n === pilih.a - 1) pilih.a = n;
-      else if (pilih && pilih.p === tk.parentElement && n === pilih.a && n === pilih.b) pilih = null;
-      else pilih = { p: tk.parentElement, a: n, b: n };
-      kotak.querySelectorAll(".kt-tok").forEach((x) => x.setAttribute("aria-pressed", "false"));
-      fK.value = "";
-      if (pilih) semua.slice(pilih.a, pilih.b + 1).forEach((x) => { x.setAttribute?.("aria-pressed", "true"); fK.value += x.textContent; });
-      cari();
+  const tambah = async (w, contoh = null) => {
+    // kata kunci soal ini paling pas artinya, jadi didahulukan
+    const lokal = daftarKata(s).find((k) => (k.k || k.kanji) === dasar(w));
+    const k = lokal ? { kata: dasar(w), kana: lokal.b || lokal.kana, arti: lokal.a || lokal.arti } : await artiKata(w);
+    const sudah = kataTersimpan.has(k.kata);
+    try { if (!sudah) await simpanKata({ ...k, contoh }); }
+    catch (err) { hasil.innerHTML = `<p class="kt-pesan salah">保存できませんでした：${esc2(err.message || err)}</p>`; return; }
+    warnai();
+    hasil.innerHTML = `<div><p><b class="bh-kanji">${esc2(k.kata)}</b> <span class="bh-kana">${esc2(k.kana)}</span></p>
+      ${k.arti ? `<p lang="id">${esc2(k.arti)}</p>` : '<p class="kecil">意味が見つかりません。単語帳の「編集」で入力できます。</p>'}
+      <p class="kt-pesan ok">${sudah ? "★ 単語帳に入っています" : "★ 単語帳に入れました"}</p></div>
+      <button type="button" class="aksi">取り消す</button>`;
+    hasil.querySelector("button").onclick = async () => {
+      const { error } = await db.from("kata_saya").delete().eq("kata", k.kata); // RLS: hanya baris sendiri
+      if (error) return (hasil.innerHTML = `<p class="kt-pesan salah">削除できませんでした：${esc2(error.message)}</p>`);
+      kataTersimpan.delete(k.kata);
+      warnai();
+      hasil.innerHTML = `<p class="kecil">「${esc2(k.kata)}」を単語帳から外しました。</p>`;
     };
+  };
+  kotak.onclick = (e) => { const x = e.target.closest(".kt-tok"); if (x) tambah(x.textContent, x.parentElement.textContent); };
+  d.querySelector(".kt-lain").onsubmit = (e) => {
+    e.preventDefault();
+    const w = lain.value.trim();
+    if (w) { lain.value = ""; tambah(w); }
+  };
+  d.showModal();
+}
+
+// ubah bacaan / arti kata yang sudah tersimpan (dari halaman 単語帳)
+let dialogUbah = null;
+function ubahKata(isi, sesudah) {
+  if (!dialogUbah) {
+    dialogUbah = document.createElement("dialog");
+    dialogUbah.className = "koreksi kt-ubah";
+    dialogUbah.setAttribute("aria-label", "単語を編集");
+    dialogUbah.innerHTML = `<form method="dialog" class="kr-form">
+      <div class="sw-kepala"><b></b><button type="button" class="sw-tutup" aria-label="閉じる">×</button></div>
+      <label for="kt-f-kana">読み方</label><input type="text" id="kt-f-kana" maxlength="200" autocomplete="off">
+      <label for="kt-f-arti">意味（インドネシア語）</label><input type="text" id="kt-f-arti" maxlength="500" autocomplete="off" lang="id">
+      <p class="kecil kt-pesan salah" role="status"></p>
+      <div class="sw-aksi"><button type="button" class="tombol garis kt-batal">キャンセル</button><button type="submit" class="tombol">保存</button></div></form>`;
+    document.body.appendChild(dialogUbah);
+    dialogUbah.querySelector(".sw-tutup").onclick = dialogUbah.querySelector(".kt-batal").onclick = () => dialogUbah.close();
+    dialogUbah.addEventListener("click", (e) => { if (e.target === dialogUbah) dialogUbah.close(); });
   }
+  const d = dialogUbah, fB = d.querySelector("#kt-f-kana"), fA = d.querySelector("#kt-f-arti"), pesan = d.querySelector(".kt-pesan");
+  d.querySelector("b").textContent = isi.kata;
+  fB.value = isi.kana || ""; fA.value = isi.arti || ""; pesan.textContent = "";
   d.querySelector("form").onsubmit = async (e) => {
     e.preventDefault();
-    const kata = fK.value.trim();
-    if (!kata) return pesan("単語を選んでください。", "salah");
-    const b = d.querySelector('[type="submit"]');
-    b.disabled = true;
-    try {
-      if (isi) {
-        const { error } = await db.from("kata_saya").update({ kana: fB.value.trim() || null, arti: fA.value.trim() || null }).eq("id", isi.id);
-        if (error) throw error;
-        d.close();
-      } else {
-        await simpanKata({ kata, kana: fB.value.trim(), arti: fA.value.trim(), contoh: s?.pertanyaan });
-        pesan(`「${kata}」を単語帳に保存しました。`, "ok");
-      }
-      sesudah?.();
-    } catch (err) { pesan("保存できませんでした：" + (err.message || err), "salah"); }
-    finally { b.disabled = false; }
+    const { error } = await db.from("kata_saya").update({ kana: fB.value.trim() || null, arti: fA.value.trim() || null }).eq("id", isi.id);
+    if (error) return (pesan.textContent = "保存できませんでした：" + error.message);
+    d.close();
+    sesudah();
   };
   d.showModal();
 }
@@ -1168,6 +1217,13 @@ async function halamanKata() {
     const { data, error } = await db.from("kata_saya").select("*").order("dibuat", { ascending: false });
     if (error) return kabar("単語帳を読み込めませんでした（db/alasan-dan-kata.sql を実行してください）：" + error.message);
     semua = data || [];
+    // kata yang dulu tersimpan kosong diisi otomatis dari kamus
+    for (const k of semua.filter((x) => !x.kana && !x.arti)) {
+      const { kana, arti } = await artiKata(k.kata);
+      if (!kana && !arti) continue;
+      Object.assign(k, { kana, arti });
+      db.from("kata_saya").update({ kana, arti }).eq("id", k.id).then(() => {});
+    }
     gambarDaftar();
     isiAntre();
   };
@@ -1189,7 +1245,7 @@ async function halamanKata() {
   document.querySelectorAll("[data-saring]").forEach((b) => (b.onclick = () => { saring = b.dataset.saring; gambarDaftar(); isiAntre(); }));
   el("kt-daftar").onclick = async (e) => {
     const ubah = e.target.closest("[data-ubah]")?.dataset.ubah, hapus = e.target.closest("[data-hapus]")?.dataset.hapus;
-    if (ubah) return bukaSimpanKata(null, semua.find((k) => String(k.id) === ubah), muat);
+    if (ubah) return ubahKata(semua.find((k) => String(k.id) === ubah), muat);
     if (!hapus || !confirm("この単語を削除しますか？")) return;
     const { error } = await db.from("kata_saya").delete().eq("id", hapus);
     if (error) return kabar("削除できませんでした：" + error.message);
