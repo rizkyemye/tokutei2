@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>特定技能2号｜ホーム</title>
-<link rel="stylesheet" href="aset/desain.css?v=20261231f">
+<link rel="stylesheet" href="aset/desain.css?v=20261231g">
 </head>
 <body data-page="beranda">
 <header class="atas">
@@ -24,14 +24,8 @@
   <p class="kecil">まず教材で学び、クイズで確認しましょう。</p>
   <div class="motivasi" id="motivasi"></div>
 
-  <a class="kartu-utama" href="belajar.html">
-    <span class="kiri">
-      <span class="label">学習プログラム</span>
-      <span class="nama">12月・1月の学習</span>
-      <span class="ket">12月30日間＋1月31日間、1日5回のクイズ</span>
-    </span>
-    <span class="panah">→</span>
-  </a>
+  <!-- lanjutan belajar: diisi app.js -->
+  <div id="pengingat"></div>
 
   <p class="judul-bagian">学習時間</p>
   <p class="kecil" style="margin:-6px 0 10px">ストップウォッチで計った時間だけを記録します。学習を始めるときに、画面端の丸いボタンから開始してください。</p>
@@ -59,8 +53,14 @@
     <span class="panah">→</span>
   </a>
 
-  <p class="judul-bagian">続きから</p>
-  <div id="pengingat"></div>
+  <p class="judul-bagian">学習プログラム</p>
+  <a class="kartu-utama" href="belajar.html">
+    <span class="kiri">
+      <span class="nama">12月・1月の学習</span>
+      <span class="ket">12月30日間＋1月31日間、1日5回のクイズ</span>
+    </span>
+    <span class="panah">→</span>
+  </a>
   <button class="tombol garis penuh" id="lihat-materi" style="margin-top:12px">読み物教材</button>
   <div id="daftar" class="daftar-materi" style="margin-top:12px"></div>
 
@@ -115,7 +115,7 @@
 
   <p class="kecil" id="versi" style="margin-top:20px;color:var(--muted)">build 28-10 · AH</p>
 </div>
-<script src="aset/konfig.js?v=20261231f"></script>
-<script type="module" src="aset/app.js?v=20261231f"></script>
+<script src="aset/konfig.js?v=20261231g"></script>
+<script type="module" src="aset/app.js?v=20261231g"></script>
 </body>
 </html>

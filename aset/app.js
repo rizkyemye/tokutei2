@@ -630,19 +630,15 @@ async function halamanBeranda() {
       }
     } catch (_) {}
     const pct = Math.round((selesaiSesi / TOT_SESI) * 100);
-    const urut = SESI.indexOf(sesiBerikut) + 1;
     kotak.innerHTML = `
       <div class="hero">
-        <div class="hero-atas">
-          <p class="hero-label">次の学習</p>
-          <p class="hero-streak">${hariPenuh}日連続で完了</p>
+        <div class="hero-isi">
+          <p class="hero-label">続きから${hariPenuh ? `<span class="hero-streak">${hariPenuh}日連続で完了</span>` : ""}</p>
+          <h2 class="hero-judul">${namaHari(hari)}　${NAMA[sesiBerikut]}</h2>
         </div>
-        <h2 class="hero-judul">${namaHari(hari)}　${NAMA[sesiBerikut]}</h2>
-        <p class="hero-ket">本日${SESI.length}回中の${urut}回目、プログラム残り${sisaHari}日</p>
+        <a class="hero-aksi" href="latihan.html?n=${hari}&sesi=${sesiBerikut}" aria-label="${namaHari(hari)} ${NAMA[sesiBerikut]}を始める">始める</a>
         <div class="hero-bar"><span style="width:${pct}%"></span></div>
-        <p class="hero-angka"><b>${selesaiSesi}</b> / ${TOT_SESI}回 完了（${pct}％）</p>
-        <a class="hero-aksi" href="latihan.html?n=${hari}&sesi=${sesiBerikut}">${NAMA[sesiBerikut]}を始める</a>
-        <a class="hero-alt" href="belajar.html">${hariTotal}日間の一覧を見る</a>
+        <p class="hero-angka"><span><b>${selesaiSesi}</b> / ${TOT_SESI}回 完了（${pct}％）</span><a class="hero-alt" href="belajar.html">一覧を見る</a></p>
       </div>`;
   }
 
