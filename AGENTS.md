@@ -11,3 +11,4 @@ Supabase project: TG2 (org Emye Org)
 - Layar ujian try out (`.pm*`) punya gaya sendiri: meniru sistem Prometric asli (nomor soal di kiri, bendera, Finish Section 2x konfirmasi, Test Feedback). Jangan ikut diwarnai tema.
 - Teks tampilan (UI) bahasa Jepang (です・ます). Yang tetap Indonesia: arti kosakata, terjemahan soal/pembahasan, isi materi, arti motivasi (beri `lang="id"`). Judul dari database lewat `jp()` / `RINGKAS_JP` di aset/app.js, nilai di database jangan diubah.
 - Kuis dan latihan harian memakai satu mesin soal: `jalankanSoal()` di aset/app.js.
+- `aset/kamus.json`: bacaan + arti Indonesia semua kata di soal (dipakai 単語帳). Kalau menambah soal, tambahkan juga kata barunya: `kata` = bentuk dasar, `bentuk` = bentuk lain → bentuk dasar.
