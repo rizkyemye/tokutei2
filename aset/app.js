@@ -1556,16 +1556,29 @@ async function halamanBelajar() {
 
   const hariBulan1 = hariMaks(b1) - HARI_DASAR;
   const nomorHari = [...Array.from({ length: total }, (_, i) => i + 1), ...Array.from({ length: hariBulan1 }, (_, i) => HARI_DASAR + i + 1)];
+  // tiap kartu: 朝 (3 sesi) / 昼 / 夜, supaya kelihatan sudah belajar sampai mana
+  const WAKTU = [["朝", ["pagi1", "pagi2", "pagi3"]], ["昼", ["siang"]], ["夜", ["malam"]]];
+  const selesaiDi = (n, sesi) => sesi.filter((x) => prog[`${n}-${x}`]).length;
+  const semuaSesi = WAKTU.flatMap(([, x]) => x);
+  const berikut = nomorHari.find((n) => selesaiDi(n, semuaSesi) < semuaSesi.length);
   const kartuHari = (n) => {
-    const m = prog[`${n}-materi`], p = prog[`${n}-pagi`];
-    const status = p ? "selesai" : m ? "materi" : "";
-    const tanda = p ? "✓" : m ? "◐" : n;
-    return `<a class="kartu-hari ${status}" href="hari.html?n=${n}">
-      <span class="tanda">${tanda}</span>
+    const jml = selesaiDi(n, semuaSesi), tuntas = jml === semuaSesi.length;
+    const bagian = WAKTU.map(([nama, x]) => {
+      const k = selesaiDi(n, x);
+      return { nama, kelas: k === x.length ? "penuh" : k ? "sebagian" : "", ket: k === x.length ? "完了" : k ? `${k}/${x.length}` : "まだ" };
+    });
+    return `<a class="kartu-hari${tuntas ? " selesai" : jml ? " jalan" : ""}${n === berikut ? " berikut" : ""}" href="hari.html?n=${n}"
+      aria-label="${namaHari(n)}、${tuntas ? "すべて完了" : bagian.map((b) => b.nama + b.ket).join("、")}">
+      <span class="tanda">${tuntas ? "✓ " : ""}${n}</span>
       <span class="ket">${namaHari(n)}</span>
       <span class="jml">${kataHari(semua, n, b1).length}語</span>
+      <span class="kh-waktu" aria-hidden="true">${bagian.map((b) => `<i class="${b.kelas}">${b.nama}</i>`).join("")}</span>
     </a>`;
   };
+  const tuntas = nomorHari.filter((n) => selesaiDi(n, semuaSesi) === semuaSesi.length).length;
+  const kini = berikut && WAKTU.filter(([, x]) => selesaiDi(berikut, x) === x.length).map(([nama]) => nama).pop();
+  el("ringkas-hari").innerHTML = `<b>${tuntas}日</b> 完了` + (berikut
+    ? `　次は <a href="hari.html?n=${berikut}">${namaHari(berikut)}</a>${kini ? `（${kini}まで完了）` : ""}` : "　すべて終わりました");
   el("daftar-hari").innerHTML =
     `<p class="judul-bagian" style="grid-column:1/-1;margin:0">12月（1～${total}日目）</p>` +
     nomorHari.filter((n) => n <= HARI_DASAR).map(kartuHari).join("") +
